@@ -64,10 +64,10 @@ Feature: Evaluation details through hooks
       | string    | reason     | ERROR        |
       | string    | error_code | GENERAL      |
 
+  # Evaluation context propagation between hook stages.
+  # These scenarios apply to dynamic-context implementations.
 
-  # Evaluation context propagation between hook stages
-
-  @spec-4.3.4 @spec-4.3.5
+  @hook-context-propagation @spec-4.3.4 @spec-4.3.5
   Scenario: Evaluation context accumulates across before hooks
     Given an invocation evaluation context with attributes
       | key    | value |
@@ -104,7 +104,7 @@ Feature: Evaluation details through hooks
       | region     | US          |
       | department | engineering |
 
-  @spec-4.3.5
+  @hook-context-propagation @spec-4.3.5
   Scenario: Updated evaluation context is propagated after failed flag resolution
     Given an invocation evaluation context with attributes
       | key    | value |
@@ -119,7 +119,7 @@ Feature: Evaluation details through hooks
       | region | US    |
     And no "after" hooks should have been executed
 
-  @spec-4.3.4 @spec-4.3.5
+  @hook-context-propagation @spec-4.3.4 @spec-4.3.5
   Scenario: A before hook returning nothing preserves the accumulated evaluation context
     Given an invocation evaluation context with attributes
       | key    | value |
@@ -147,7 +147,7 @@ Feature: Evaluation details through hooks
       | userId | 123   |
       | region | US    |
 
-  @spec-4.3.4 @spec-4.3.5
+  @hook-context-propagation @spec-4.3.4 @spec-4.3.5
   Scenario: Previously returned evaluation context is preserved when a before hook fails
     Given an invocation evaluation context with attributes
       | key    | value |
@@ -170,7 +170,7 @@ Feature: Evaluation details through hooks
     And no "after" hooks should have been executed
     And the provider should not have been invoked
 
-  @spec-4.3.5
+  @hook-context-propagation @spec-4.3.5
   Scenario: Updated evaluation context is preserved when an after hook fails
     Given an invocation evaluation context with attributes
       | key    | value |
@@ -190,7 +190,7 @@ Feature: Evaluation details through hooks
       | userId | 123   |
       | region | US    |
 
-  @spec-4.3.4 @spec-4.3.5
+  @hook-context-propagation @spec-4.3.4 @spec-4.3.5
   Scenario: Hook evaluation context updates are isolated between evaluations
     Given an invocation evaluation context with attributes
       | key    | value |

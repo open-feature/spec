@@ -206,7 +206,7 @@ Evaluation context merge order is defined in [Context levels and merging](./03-e
 
 #### Requirement 4.3.5
 
-> Each subsequent invocation of a `before`, `after`, `error`, or `finally` hook **MUST** receive the current merged `evaluation context` via the `hook context`, including updates returned by previously completed `before` hooks within the applicable evaluation scope.
+> In implementations using the `dynamic-context paradigm`, each subsequent invocation of a `before`, `after`, `error`, or `finally` hook **MUST** receive the current merged `evaluation context` via the `hook context`, including updates returned by previously completed `before` hooks within the applicable evaluation scope.
 
 If a `before` hook returns no `evaluation context`, the existing merged `evaluation context` is preserved. If a `before` hook terminates abnormally, context updates returned by previously completed `before` hooks remain available to subsequent applicable hooks.
 

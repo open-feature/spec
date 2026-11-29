@@ -915,7 +915,7 @@
         {
             "id": "Requirement 4.3.5",
             "machine_id": "requirement_4_3_5",
-            "content": "Each subsequent invocation of a `before`, `after`, `error`, or `finally` hook MUST receive the current merged `evaluation context` via the `hook context`, including updates returned by previously completed `before` hooks within the applicable evaluation scope.",
+            "content": "In implementations using the `dynamic-context paradigm`, each subsequent invocation of a `before`, `after`, `error`, or `finally` hook MUST receive the current merged `evaluation context` via the `hook context`, including updates returned by previously completed `before` hooks within the applicable evaluation scope.",
             "RFC 2119 keyword": "MUST",
             "children": []
         },
