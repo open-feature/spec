@@ -200,13 +200,18 @@ void before(HookContext hookContext, HookHints hints);
 
 #### Requirement 4.3.4
 
-> Any `evaluation context` returned from a `before` hook **MUST** be passed to subsequent `before` hooks (via `HookContext`).
+> Any `evaluation context` returned from a `before` hook **MUST** be merged with the existing `evaluation context` before any subsequent hook is invoked or flag resolution occurs.
+
+Evaluation context merge order is defined in [Context levels and merging](./03-evaluation-context.md#32-context-levels-and-merging).
 
 #### Requirement 4.3.5
 
-> When `before` hooks have finished executing, any resulting `evaluation context` **MUST** be merged with the existing `evaluation context`.
+> Each subsequent invocation of a `before`, `after`, `error`, or `finally` hook **MUST** receive the current merged `evaluation context` via the `hook context`, including updates returned by previously completed `before` hooks within the applicable evaluation scope.
 
-Evaluation context merge order is defined in [Context levels and merging](./03-evaluation-context.md#32-context-levels-and-merging).
+If a `before` hook returns no `evaluation context`, the existing merged `evaluation context` is preserved.
+If a `before` hook terminates abnormally, context updates returned by previously completed `before` hooks remain available to subsequent applicable hooks.
+
+For multi-provider evaluations, provider-specific context isolation is preserved as described in the [Multi-Provider hooks documentation](../appendix-a-included-utilities.md#hooks).
 
 #### Requirement 4.3.6
 

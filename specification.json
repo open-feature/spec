@@ -908,14 +908,14 @@
         {
             "id": "Requirement 4.3.4",
             "machine_id": "requirement_4_3_4",
-            "content": "Any `evaluation context` returned from a `before` hook MUST be passed to subsequent `before` hooks (via `HookContext`).",
+            "content": "Any `evaluation context` returned from a `before` hook MUST be merged with the existing `evaluation context` before any subsequent hook is invoked or flag resolution occurs.",
             "RFC 2119 keyword": "MUST",
             "children": []
         },
         {
             "id": "Requirement 4.3.5",
             "machine_id": "requirement_4_3_5",
-            "content": "When `before` hooks have finished executing, any resulting `evaluation context` MUST be merged with the existing `evaluation context`.",
+            "content": "Each subsequent invocation of a `before`, `after`, `error`, or `finally` hook MUST receive the current merged `evaluation context` via the `hook context`, including updates returned by previously completed `before` hooks within the applicable evaluation scope.",
             "RFC 2119 keyword": "MUST",
             "children": []
         },
