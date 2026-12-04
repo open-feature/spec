@@ -1,0 +1,22 @@
+name: Pull Request
+
+on:
+  pull_request_target:
+    types:
+      - opened
+      - edited
+      - synchronize
+      - reopened
+
+jobs:
+  lint-pr:
+    uses: open-feature/.github/.github/workflows/lint-pr.yml@main
+    permissions:
+      pull-requests: write
+
+  component-owners:
+    uses: open-feature/.github/.github/workflows/component-owners.yml@main
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
