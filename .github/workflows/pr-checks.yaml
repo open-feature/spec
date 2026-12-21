@@ -62,3 +62,20 @@ jobs:
           else
             echo "Table of contents up to date. Looks good!"
           fi
+
+  pr-python:
+    uses: ./.github/workflows/pr-python.yaml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  ci-gate:
+    name: CI Gate
+    if: always()
+    needs: [json-synchronized, json-lint, markdown-toc, pr-python]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: open-feature/.github/actions/ci-gate@ce08d12fe76df42671d9fe1c4ef973c6f9ca71ec # main
+        with:
+          needs-json: ${{ toJSON(needs) }}
