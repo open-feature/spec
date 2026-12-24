@@ -388,6 +388,49 @@
             "children": []
         },
         {
+            "id": "Condition 1.9.1",
+            "machine_id": "condition_1_9_1",
+            "content": "The implementation uses the dynamic-context paradigm.",
+            "RFC 2119 keyword": null,
+            "children": [
+                {
+                    "id": "Conditional Requirement 1.9.1.1",
+                    "machine_id": "conditional_requirement_1_9_1_1",
+                    "content": "The `client` MUST provide a method for detailed bulk flag evaluation that accepts an ordered list of evaluations. Each entry MUST specify a `flag key`, a type (boolean, number, string or structure) and a `default value` of that type. Each entry MAY specify an `evaluation context` and `evaluation options`.",
+                    "RFC 2119 keyword": "MUST",
+                    "children": []
+                },
+                {
+                    "id": "Conditional Requirement 1.9.1.2",
+                    "machine_id": "conditional_requirement_1_9_1_2",
+                    "content": "The `client` MUST return one `evaluation details` structure per entry in input order, including repeated keys. An empty list MUST return an empty list without invoking the provider.",
+                    "RFC 2119 keyword": "MUST",
+                    "children": []
+                },
+                {
+                    "id": "Conditional Requirement 1.9.1.3",
+                    "machine_id": "conditional_requirement_1_9_1_3",
+                    "content": "The SDK MUST apply the rules for [detailed flag evaluation](",
+                    "RFC 2119 keyword": "MUST",
+                    "children": []
+                },
+                {
+                    "id": "Conditional Requirement 1.9.1.4",
+                    "machine_id": "conditional_requirement_1_9_1_4",
+                    "content": "The SDK MUST pass only entries that reach resolution to the provider, with each entry's effective evaluation context after before hooks. For a nonempty set of such entries, the SDK MUST use [bulk resolution](./02-providers.md",
+                    "RFC 2119 keyword": "MUST",
+                    "children": []
+                },
+                {
+                    "id": "Conditional Requirement 1.9.1.5",
+                    "machine_id": "conditional_requirement_1_9_1_5",
+                    "content": "A resolution error for one entry MUST NOT cause another entry to fail. If bulk resolution fails as a whole, the SDK MUST apply the existing error handling rules to each entry sent for resolution, using its own default value.",
+                    "RFC 2119 keyword": "MUST",
+                    "children": []
+                }
+            ]
+        },
+        {
             "id": "Requirement 2.1.1",
             "machine_id": "requirement_2_1_1",
             "content": "The provider interface MUST define a `metadata` member or accessor, containing a `name` field or accessor of type string, which identifies the provider implementation.",
@@ -610,6 +653,28 @@
                     "id": "Conditional Requirement 2.8.5.1",
                     "machine_id": "conditional_requirement_2_8_5_1",
                     "content": "The SDK MUST treat such providers as `READY` from registration and MUST run `PROVIDER_READY` handlers on their behalf.",
+                    "RFC 2119 keyword": "MUST",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "Condition 2.9.1",
+            "machine_id": "condition_2_9_1",
+            "content": "The implementation uses the dynamic-context paradigm.",
+            "RFC 2119 keyword": null,
+            "children": [
+                {
+                    "id": "Conditional Requirement 2.9.1.1",
+                    "machine_id": "conditional_requirement_2_9_1_1",
+                    "content": "A `provider` MAY implement a bulk resolution method for [bulk flag evaluation](./01-flag-evaluation.md",
+                    "RFC 2119 keyword": "MAY",
+                    "children": []
+                },
+                {
+                    "id": "Conditional Requirement 2.9.1.2",
+                    "machine_id": "conditional_requirement_2_9_1_2",
+                    "content": "A provider that implements bulk resolution MUST return one `resolution details` structure per entry in input order on completion. It MUST report errors specific to an entry in that entry's result.",
                     "RFC 2119 keyword": "MUST",
                     "children": []
                 }
