@@ -390,3 +390,30 @@ see: [provider context reconciliation](#26-provider-context-reconciliation)
 
 Such providers have no initialization to wait for and no associated state transition to signal.
 Nothing in this specification prevents such a provider from emitting `PROVIDER_ERROR` (or other events) spontaneously to signal a problem encountered outside of initialization; SDKs handle such events as outlined elsewhere.
+
+### 2.9. Bulk Flag Resolution
+
+[![experimental](https://img.shields.io/static/v1?label=Status&message=experimental&color=orange)](https://github.com/open-feature/spec/tree/main/specification#experimental)
+
+#### Condition 2.9.1
+
+> The implementation uses the dynamic-context paradigm.
+
+##### Conditional Requirement 2.9.1.1
+
+> A `provider` **MAY** implement a bulk resolution method for [bulk flag evaluation](./01-flag-evaluation.md#19-bulk-flag-evaluation). The method accepts an ordered list of entries, each with a `flag key`, type, `default value` and `evaluation context`.
+
+```typescript
+// Example provider interface
+resolveBulkEvaluation(flags: FlagResolution[], logger: Logger): Promise<ResolutionDetails[]>;
+```
+
+A single list can contain different types and contexts, even for the same key.
+For example, a provider can resolve the same flag for two users. The key alone cannot identify the result.
+
+##### Conditional Requirement 2.9.1.2
+
+> A provider that implements bulk resolution **MUST** return one `resolution details` structure per entry in input order on completion. It **MUST** report errors specific to an entry in that entry's result.
+
+A provider can read one configuration snapshot for the entire list or send the list to a remote service.
+The API does not guarantee a single snapshot or a specific number of network calls.

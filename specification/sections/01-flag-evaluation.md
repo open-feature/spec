@@ -568,6 +568,49 @@ import { createIsolatedOpenFeatureAPI } from '@openfeature/web-sdk/isolated';
 
 Because the `API` instance manages the [lifecycle](./02-providers.md) of its associated providers (including initialization, shutdown, and event handling), binding a `provider` to more than one `API` instance could result in undefined behavior.
 A `provider` instance can be registered with multiple `domains` within a single `API` instance, unless it declares itself `domain-scoped` (see [Requirement 2.4.3](./02-providers.md#requirement-243)), in which case it can be bound to at most one `domain`.
-When a provider is no longer associated with an `API` instance, it can be registered to another. 
+When a provider is no longer associated with an `API` instance, it can be registered to another.
 
 See [setting a provider](#setting-a-provider), [domain](../glossary.md#domain) for details.
+
+### 1.9. Bulk Flag Evaluation
+
+[![experimental](https://img.shields.io/static/v1?label=Status&message=experimental&color=orange)](https://github.com/open-feature/spec/tree/main/specification#experimental)
+
+A page can depend on several flags. An application can list these flags in one call so that a provider can resolve them together.
+The list identifies the evaluations that the application needs. It does not require the provider to enumerate flags.
+
+#### Condition 1.9.1
+
+> The implementation uses the dynamic-context paradigm.
+
+##### Conditional Requirement 1.9.1.1
+
+> The `client` **MUST** provide a method for detailed bulk flag evaluation that accepts an ordered list of evaluations. Each entry **MUST** specify a `flag key`, a type (boolean, number, string or structure) and a `default value` of that type. Each entry **MAY** specify an `evaluation context` and `evaluation options`.
+
+```typescript
+const [checkout, pricing] = await client.getBulkDetails([
+  { key: 'new-checkout', type: 'boolean', defaultValue: false, context },
+  { key: 'pricing', type: 'string', defaultValue: 'control', context },
+]);
+```
+
+##### Conditional Requirement 1.9.1.2
+
+> The `client` **MUST** return one `evaluation details` structure per entry in input order, including repeated keys. An empty list **MUST** return an empty list without invoking the provider.
+
+##### Conditional Requirement 1.9.1.3
+
+> The SDK **MUST** apply the rules for [detailed flag evaluation](#14-detailed-flag-evaluation), [context merging](./03-evaluation-context.md) and [hooks](./04-hooks.md) independently to each entry.
+
+For example, a hook that counts evaluations sees two evaluations in the example above, even if the provider makes one network call.
+If a before hook fails for one entry, the SDK runs the applicable error and finally hooks for that entry. The other evaluation continues.
+
+##### Conditional Requirement 1.9.1.4
+
+> The SDK **MUST** pass only entries that reach resolution to the provider, with each entry's effective evaluation context after before hooks. For a nonempty set of such entries, the SDK **MUST** use [bulk resolution](./02-providers.md#29-bulk-flag-resolution) if available. Otherwise, it **MUST** use the corresponding individual resolution methods.
+
+##### Conditional Requirement 1.9.1.5
+
+> A resolution error for one entry **MUST NOT** cause another entry to fail. If bulk resolution fails as a whole, the SDK **MUST** apply the existing error handling rules to each entry sent for resolution, using its own default value.
+
+For example, if the provider returns a value for `new-checkout` and a flag not found error for `pricing`, the client returns the resolved checkout value and the default price variant (`'control'`) with the error details.
