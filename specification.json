@@ -296,6 +296,42 @@
             "children": []
         },
         {
+            "id": "Requirement 1.5.2",
+            "machine_id": "requirement_1_5_2",
+            "content": "The `evaluation options` structure MAY include an optional `provider options` field. This field maps string keys to boolean, string or number values. The provider defines the supported keys and their meanings.",
+            "RFC 2119 keyword": "MAY",
+            "children": []
+        },
+        {
+            "id": "Condition 1.5.3",
+            "machine_id": "condition_1_5_3",
+            "content": "The SDK supports provider options.",
+            "RFC 2119 keyword": null,
+            "children": [
+                {
+                    "id": "Conditional Requirement 1.5.3.1",
+                    "machine_id": "conditional_requirement_1_5_3_1",
+                    "content": "The SDK MUST pass nonempty provider options to [flag value resolution](./02-providers.md",
+                    "RFC 2119 keyword": "MUST",
+                    "children": []
+                },
+                {
+                    "id": "Conditional Requirement 1.5.3.2",
+                    "machine_id": "conditional_requirement_1_5_3_2",
+                    "content": "The SDK MUST scope provider options to the evaluation that supplied them. Absent or empty provider options MUST NOT change evaluation behavior.",
+                    "RFC 2119 keyword": "MUST",
+                    "children": []
+                },
+                {
+                    "id": "Conditional Requirement 1.5.3.3",
+                    "machine_id": "conditional_requirement_1_5_3_3",
+                    "content": "If the selected provider cannot accept nonempty provider options, the SDK MUST report a `GENERAL` evaluation error without calling the resolver.",
+                    "RFC 2119 keyword": "MUST",
+                    "children": []
+                }
+            ]
+        },
+        {
             "id": "Requirement 1.6.1",
             "machine_id": "requirement_1_6_1",
             "content": "The API MUST define a function to propagate a shutdown request to all providers.",
@@ -478,6 +514,13 @@
             "machine_id": "requirement_2_2_10",
             "content": "`flag metadata` MUST be a structure supporting the definition of arbitrary properties, with keys of type `string`, and values of type `boolean | string | number`.",
             "RFC 2119 keyword": "MUST",
+            "children": []
+        },
+        {
+            "id": "Requirement 2.2.11",
+            "machine_id": "requirement_2_2_11",
+            "content": "A provider MAY accept [provider options](./01-flag-evaluation.md",
+            "RFC 2119 keyword": "MAY",
             "children": []
         },
         {
