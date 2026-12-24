@@ -134,6 +134,18 @@ ResolutionDetails<MyStruct> resolveStructureValue(string flagKey, MyStruct defau
 
 > `flag metadata` **MUST** be a structure supporting the definition of arbitrary properties, with keys of type `string`, and values of type `boolean | string | number`.
 
+#### Requirement 2.2.11
+
+[![experimental](https://img.shields.io/static/v1?label=Status&message=experimental&color=orange)](https://github.com/open-feature/spec/tree/main/specification#experimental)
+
+> A provider **MAY** accept [provider options](./01-flag-evaluation.md#requirement-152) as a separate input to flag value resolution. A provider that accepts options **MUST** validate all supplied keys and values before applying any of them. If it cannot honor an option, it **MUST** report a `GENERAL` resolution error before performing the requested operation.
+
+For example, a provider that does not recognize an exposure control option returns an error before it calls an underlying SDK that logs exposure.
+Providers can document supported keys, value types and defaults so applications can check compatibility before changing providers.
+
+An SDK can use a separate provider interface or an optional parameter with an explicit indication of support.
+Existing providers can continue to implement the resolution methods in [Requirement 2.2.1](#requirement-221).
+
 ### 2.3. Provider hooks
 
 A `provider hook` exposes a mechanism for `provider authors` to register [`hooks`](./04-hooks.md) to tap into various stages of the flag evaluation lifecycle. These hooks can be used to perform side effects and mutate the context for purposes of the provider. Provider hooks are not configured or controlled by the `application author`.

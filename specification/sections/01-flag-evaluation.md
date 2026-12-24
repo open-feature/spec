@@ -409,6 +409,51 @@ This `flag metadata` field is intended as a mechanism for providers to surface a
 
 See [hooks](./04-hooks.md) for details.
 
+#### Requirement 1.5.2
+
+[![experimental](https://img.shields.io/static/v1?label=Status&message=experimental&color=orange)](https://github.com/open-feature/spec/tree/main/specification#experimental)
+
+> The `evaluation options` structure **MAY** include an optional `provider options` field. This field maps string keys to boolean, string or number values. The provider defines the supported keys and their meanings.
+
+An application can use provider options to control how a provider resolves one flag.
+For example, a server can evaluate a flag before it knows whether a user will see a treatment.
+
+```typescript
+const details = await client.getBooleanDetails(
+  'new-checkout',
+  false,
+  { targetingKey: 'user-123' },
+  { providerOptions: { disableExposureLogging: true } },
+);
+```
+
+In this example, the provider supports `disableExposureLogging` and suppresses its exposure event for this evaluation.
+The key is specific to the provider. The example does not define a standard exposure event or change when evaluation hooks run.
+
+#### Condition 1.5.3
+
+[![experimental](https://img.shields.io/static/v1?label=Status&message=experimental&color=orange)](https://github.com/open-feature/spec/tree/main/specification#experimental)
+
+> The SDK supports provider options.
+
+##### Conditional Requirement 1.5.3.1
+
+> The SDK **MUST** pass nonempty provider options to [flag value resolution](./02-providers.md#requirement-2211) separately from the evaluation context. It **MUST NOT** add them to the evaluation context or hook hints, or pass the entire evaluation options structure to the resolver.
+
+##### Conditional Requirement 1.5.3.2
+
+> The SDK **MUST** scope provider options to the evaluation that supplied them. Absent or empty provider options **MUST NOT** change evaluation behavior.
+
+Two concurrent evaluations of the same flag for the same user can specify different options.
+For example, a cached value from the call above cannot replace a second resolution if that would prevent the provider from recording an expected exposure.
+
+##### Conditional Requirement 1.5.3.3
+
+> If the selected provider cannot accept nonempty provider options, the SDK **MUST** report a `GENERAL` evaluation error without calling the resolver.
+
+The usual error handling rules apply, including the default value and error hooks.
+Calling a resolver that cannot accept the options could record an exposure that the caller asked the provider to suppress.
+
 ### 1.6. Shutdown
 
 [![hardening](https://img.shields.io/static/v1?label=Status&message=hardening&color=yellow)](https://github.com/open-feature/spec/tree/main/specification#hardening)
@@ -568,6 +613,6 @@ import { createIsolatedOpenFeatureAPI } from '@openfeature/web-sdk/isolated';
 
 Because the `API` instance manages the [lifecycle](./02-providers.md) of its associated providers (including initialization, shutdown, and event handling), binding a `provider` to more than one `API` instance could result in undefined behavior.
 A `provider` instance can be registered with multiple `domains` within a single `API` instance, unless it declares itself `domain-scoped` (see [Requirement 2.4.3](./02-providers.md#requirement-243)), in which case it can be bound to at most one `domain`.
-When a provider is no longer associated with an `API` instance, it can be registered to another. 
+When a provider is no longer associated with an `API` instance, it can be registered to another.
 
 See [setting a provider](#setting-a-provider), [domain](../glossary.md#domain) for details.
