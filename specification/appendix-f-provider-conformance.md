@@ -99,7 +99,8 @@ claimed, and not expressible in the language.
   failed, whatever a retry says. An expected failure on a canonical scenario is a failure too.
 - **No result is not a pass.** If the backend never starts, or a filter leaves nothing to run, there
   is no result and the command fails. Where the test runner cannot detect this itself, the CI job has
-  to.
+  to. A [run-integrity check](#run-integrity-checks) that fails or cannot be performed also means there
+  is no result: the command fails and no report is written.
 - **A claim that nothing can test is refused before the run.** Claiming only `@events` is an example:
   both its scenarios also need `@configuration-change` or `@stale`. The error names a capability to
   add.
@@ -151,6 +152,8 @@ namespace.
 - Refuse a claim that no canonical scenario can test.
 - Give two results, conformance and own tests, fail when either fails, and list the claims.
 - Offer no way to make a partial or failing run pass.
+- Treat a run-integrity check that fails or cannot be performed as no result: fail the command and
+  write no report.
 
 **Capabilities** — [Capabilities](#capabilities)
 
@@ -850,7 +853,8 @@ the provider under test nothing.
 ### Run-integrity checks
 
 Three failures are invisible from the results alone, and two rules below are about the checks
-themselves rather than about a provider.
+themselves rather than about a provider. To *fail the run* means here that there is
+[no result](#when-a-run-passes): the command fails and no report is written.
 
 > A TCK implementation **MUST** fail the run when a reserved capability tag is carried by a collected
 > scenario.
