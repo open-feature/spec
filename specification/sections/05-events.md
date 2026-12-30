@@ -44,6 +44,7 @@ When a provider is unable to evaluate flags (perhaps due to loss of connection w
 When it recovers, it can emit a `PROVIDER_READY` event.
 If the error state is irrecoverable, the `PROVIDER_FATAL` error code can be used.
 If a provider caches rules-sets or previously evaluated flags, and such states cannot be considered up-to-date, the provider can signal this by emitting a `PROVIDER_STALE` event.
+This includes initialization: a provider with usable cached state may emit `PROVIDER_STALE` before `initialize` terminates, then `PROVIDER_READY` or `PROVIDER_ERROR` once it completes.
 
 see: [provider event types](../types.md#provider-events), [`event details`](../types.md#provider-event-details), [events handlers and context reconciliation](#event-handlers-and-context-reconciliation)
 
