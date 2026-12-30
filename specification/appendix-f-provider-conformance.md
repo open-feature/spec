@@ -86,7 +86,7 @@ A run gives two results, and the test command fails when either one fails:
 | Result | Fails when |
 | --- | --- |
 | **Conformance** | a basic scenario failed or did not run; a scenario whose capabilities are all claimed failed or did not run; or a claimed capability had no canonical scenario that ran |
-| **Own tests** | an extension scenario failed, an extension step is undefined, an extension feature file does not load, or none is found |
+| **Own tests** | an extension scenario failed, an extension step is undefined, or an extension feature file does not load |
 
 The output says which result failed. Whether the run passes or fails, it also names the type of
 [backend control](#providers-with-no-backend) and lists the capabilities in three groups: claimed, not
@@ -112,9 +112,7 @@ claimed, and not expressible in the language.
   ([2.2.2.1](./sections/02-providers.md#conditional-requirement-2221)), tested only behind `@object`.
   The output marks such a capability when it is not claimed. The run does not fail for it.
 - **Own tests cannot change the canonical ones.** Canonical steps bind only to the suite's own
-  definitions, and a broken extension feature file does not stop the canonical scenarios. A broken step
-  definition without any feature file is a configuration error: there is no result and the command
-  fails.
+  definitions, and a broken extension feature file does not stop the canonical scenarios.
 
 > A TCK implementation **MUST** apply this rule, and **MUST NOT** offer a switch that lets a partial
 > or failing run pass.
@@ -277,17 +275,8 @@ Two invariants are worth stating here because they are the ones a TCK implementa
   buys silence, not correctness: it hides the defect from the one consumer positioned to notice, and
   it is un-tunable, because the window it covers is a property of the backend and not of the suite.
 
-  An earlier revision of this appendix said the wait belonged in the adoption, named and citing the
-  defect. That was wrong. One backend's defect becomes every adoption's problem, solved once per
-  language; and an adoption that compensates cannot be compared with one that does not, against the
-  same backend — so the suite risks reporting a difference in harness behaviour as though it were a
-  difference in provider behaviour, which is the one thing a conformance suite must never do.
-
-  The one such workaround written under the old guidance turned out to buy nothing: removing it left
-  its suite on the same tally, four runs running, and faster for no longer polling. That is the
-  clearest argument against the shape. A compensating wait is hard to show is load-bearing, easy to
-  leave in place long after the defect it named is fixed, and certain to make two adoptions'
-  results incommensurable in the meantime.
+  Nor can an adoption that compensates be compared with one that does not, against the same backend: the
+  suite would report a difference in harness behaviour as a difference in provider behaviour.
 
   **So the wait belongs in the backend.** A backend that returns before it serves has a defect to be
   filed and fixed where the backend lives. Until it is, the run fails. A repeated run is
@@ -763,16 +752,10 @@ typechecked by something that runs ordinarily**, even though it does not execute
 suite that has quietly stopped building against its own harness is a worse failure than one that
 runs and fails.
 
-"Something that runs ordinarily" rather than "the default build", because where that build compiles
-what gets *published* it is configured for library code — no test globals, a different module target —
-and an adoption calling the test framework's own functions can never join it. A typecheck scoped to
-the adoption meets the requirement instead, which is a further argument for the suite having a
-directory of its own: a directory nothing else occupies is something a typecheck can be pointed at.
-
-Two opposite failures, both observed: excluding by path can remove the adoption from the build as well
-as the run, silently, because nothing fails when nothing compiles; removing an exclusion can pull it
-*into* a build that cannot compile it, which at least fails loudly. Assert it rather than assume it —
-introduce a deliberate compile error and confirm the ordinary build rejects it.
+This need not be the default build, which may be configured for library code that an adoption cannot
+join. A typecheck scoped to the adoption is enough, and easiest when the suite has a directory of its
+own. Check that it works: introduce a deliberate compile error and confirm that the ordinary build
+rejects it.
 
 **Give it a step of its own, rather than folding it into an existing end-to-end suite.** The reason
 is what a result *means* rather than how long it takes. A dedicated step reports on **conformance**;
@@ -897,21 +880,8 @@ because the check that would have caught it was skipping and the suite that runs
 suite that ran.
 
 **A check with nothing to check is not the same as a check that cannot be performed**, and this rule
-does not reach the first. An unpacked distribution has no pin, no repository, and no working tree
-that could have drifted from one: its assets are distribution content, produced by a sync that ran
-this check when the distribution was built. Failing there would accuse whoever unpacked it of a
-defect they cannot hold or fix. A linked worktree is the opposite case and looks similar only
-because git is silent in both — there the pin exists and the implementation was not reading it
-correctly, which is a check that must be made to work rather than allowed to skip. An implementation
-has to tell the two apart before it applies this rule.
-
-That distinction was argued back from an implementation rather than reasoned out here: an earlier
-revision of this section named the two cases in one breath, which would have required failing a
-downstream packager. It also produced the better fix for the second case — a worktree records its
-git directory as an absolute path, while a submodule's is relative, so the pin is readable from the
-submodule side and the condition disappears instead of being reported.
-
-That last point generalises past the check itself:
+does not reach the first. An unpacked distribution has no pin its assets could have drifted from; a
+linked worktree has one, so there the check must be made to work.
 
 > The revision check **MUST** be in force where the scenarios execute, not only in the TCK
 > implementation's own tests.
@@ -953,12 +923,8 @@ separate the two:
   `gherkin/errors.feature`, not a path relative to the repository root;
 - an extension mounts under the reserved prefix **`extensions/`**.
 
-Both are stated exactly because a phrasing that merely implied them produced three different answers
-in four implementations. "The path it has in this repository" is the phrasing that did it, and it is
-wrong in a way worth recording: these assets are also consumed as a released Go module, where the
-module root *is* this directory and nothing inside it knows or should know where the directory sits
-in a repository. `gherkin/errors.feature` is the only form every consumer can produce from what it
-actually has.
+The assets are also consumed as a released Go module whose root *is* this directory, so
+`gherkin/errors.feature` is the only form every consumer can produce.
 
 Compare on the **path component**, after any URI scheme. A runner that resolves features from a
 classpath or a bundle legitimately reports `classpath:gherkin/errors.feature`; the scheme belongs to
