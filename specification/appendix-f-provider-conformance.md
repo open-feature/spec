@@ -144,7 +144,7 @@ namespace.
 - Start the stack once per suite; never restart it.
 - Wait for readiness by asking the control API, and never wait after a control call.
 - Drive the backend only through the control API.
-- Run scenarios serially.
+- Run scenarios on the same backend one after another. Parallel runs each need a backend of their own.
 
 **Results** — [When a run passes](#when-a-run-passes)
 
@@ -713,10 +713,11 @@ against the same stack and must get the same answers.
 
 ### Run scenarios serially
 
-> A TCK implementation **MUST** run scenarios serially.
+> A TCK implementation **MUST** run scenarios on the same backend one after another. Runs **MAY** be
+> parallel when each has a backend of its own.
 
-Backend state is global to the suite; concurrent scenarios corrupt each other, and the symptom looks
-like a flaky provider rather than a broken test.
+Backend state is global to every scenario that uses the backend; concurrent scenarios corrupt each
+other, and the symptom looks like a flaky provider rather than a broken test.
 
 ### Providers with no backend
 
