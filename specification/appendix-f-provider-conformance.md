@@ -64,6 +64,64 @@ claims, and a language needs both suites to make both.
 - **The provider↔backend wire protocol.** How a provider talks to its backend is its own business.
 - **SDK behaviour.** That is Appendix B.
 
+## When a run passes
+
+A run tests one configuration of a provider, for example flagd over RPC, and its result belongs to
+that configuration only. The scenarios shipped with this appendix are the *canonical* ones. A run has
+three parts:
+
+1. **Basics**: the canonical scenarios without a capability tag. They always run. A provider cannot
+   switch them off or excuse a failure.
+2. **Capabilities**: the canonical scenarios with [capability tags](#capabilities). A provider claims
+   the capabilities it supports; nothing is claimed by default. A scenario runs only if all its
+   capabilities are claimed. Otherwise it is skipped and reported as "not claimed", with the
+   capability named, or, when the language cannot express the capability, with the reason given under
+   [Rules for declaring](#rules-for-declaring).
+3. **Own tests**: the provider's [extension scenarios](#extending-the-suite). They run in the same
+   execution and are reported separately. If one carries a capability tag, it too runs only when that
+   capability is claimed; the own tests list the scenarios skipped for this reason.
+
+A run gives two results, and the test command fails when either one fails:
+
+| Result | Fails when |
+| --- | --- |
+| **Conformance** | a basic scenario failed or did not run; a scenario whose capabilities are all claimed failed or did not run; or a claimed capability had no canonical scenario that ran |
+| **Own tests** | an extension scenario failed, an extension step is undefined, or an extension file does not load |
+
+The output says which result failed. Whether the run passes or fails, it also names the type of
+[backend control](#providers-with-no-backend) and lists the capabilities in three groups: claimed, not
+claimed, and not expressible in the language.
+
+- **"Ran" means the runner started the scenario.** Only the capability gate may skip a canonical
+  scenario. One that was filtered out or skipped in any other way did not run, so a partial run never
+  passes.
+- **A failure stays a failure.** A failing hook is a failure. A scenario that failed in any attempt
+  failed, whatever a retry says. An expected failure on a canonical scenario is a failure too.
+- **No result is not a pass.** If the backend never starts, or a filter leaves nothing to run, there
+  is no result and the command fails. Where the test runner cannot detect this itself, the CI job has
+  to.
+- **A claim that nothing can test is refused before the run.** Claiming only `@events` is an example:
+  both its scenarios also need `@configuration-change` or `@stale`. The error names a capability to
+  add.
+- **A `MUST` behind an unclaimed capability is marked.** Some things the specification makes a `MUST`
+  are tested only behind capabilities. A provider that defines `initialize` has to emit ready or error
+  ([2.8.2](./sections/02-providers.md#requirement-282),
+  [2.8.3](./sections/02-providers.md#requirement-283)), tested only behind `@lifecycle`, and the error
+  case also behind `@unavailable`. A typed language's provider has to define structure resolution
+  ([2.2.2.1](./sections/02-providers.md#conditional-requirement-2221)), tested only behind `@object`.
+  The output marks such a capability when it is not claimed. The run does not fail for it.
+- **Own tests cannot change the canonical ones.** Canonical steps bind only to the suite's own
+  definitions, and a broken extension file does not stop the canonical scenarios.
+
+> A TCK implementation **MUST** apply this rule, and **MUST NOT** offer a switch that lets a partial
+> or failing run pass.
+
+**The basics are the suite's own minimum.** Most of them follow from a numbered requirement, but some
+ask for more: the wrong-type scenarios expect the exact code `TYPE_MISMATCH`, which no requirement
+demands. A provider that fails a basic scenario fails this suite. That alone does not mean it violates
+the specification. A TCK implementation's own self-test is no exception to the rule: it uses a
+provider that passes the basics.
+
 ## What an implementation must do
 
 Every obligation this appendix places on a TCK implementation, in one place. Each links to the
@@ -84,12 +142,23 @@ namespace.
 - Drive the backend only through the control API.
 - Run scenarios serially.
 
-**Capabilities** — [Capabilities](#capabilities-how-a-provider-says-what-it-cannot-do)
+**Results** — [When a run passes](#when-a-run-passes)
 
-- Report a scenario gated on an undeclared capability as skipped with its reason, never as passed.
+- Always run the basics, and claim nothing by default.
+- Run a capability scenario only when all its capabilities are claimed, and report the others as not
+  claimed, naming the capability.
+- Mark an unclaimed capability that has a `MUST` behind it.
+- Refuse a claim that no canonical scenario can test.
+- Give two results, conformance and own tests, fail when either fails, and list the claims.
+- Offer no way to make a partial or failing run pass.
+
+**Capabilities** — [Capabilities](#capabilities)
+
 - Refuse a reserved capability, and refuse one the language's SDK cannot express.
+- Offer no "claim all" and no "everything except" helper.
+- Refuse a known deviation that names a claimed capability.
 - Fail the run when a reserved tag reaches a collected scenario, or when a declarable capability gates
-  none.
+  no canonical one.
 
 **The runner** — [The runner](#the-runner)
 
@@ -155,7 +224,7 @@ Two properties are load-bearing and easy to break by accident:
 - **`missing-flag` must not exist.** Its absence is what the `FLAG_NOT_FOUND` scenario tests. Seeding
   it turns that scenario green for the wrong reason.
 - **Only `targeting-key-flag` has a targeting rule.** Every other enabled flag resolves to its
-  default variant whatever the evaluation context, which is what lets a provider declaring
+  default variant whatever the evaluation context, which is what lets a provider claiming
   `@standard-reasons` expect `STATIC` rather than `TARGETING_MATCH` for them. Seeding targeting onto
   any other flag breaks them in every language at once.
 - **The four `disabled-*` flags are the only ones whose state is not `ENABLED`.** They resolve to
@@ -214,20 +283,22 @@ Two invariants are worth stating here because they are the ones a TCK implementa
   results incommensurable in the meantime.
 
   **So the wait belongs in the backend.** A backend that returns before it serves has a defect to be
-  filed and fixed where the backend lives. Until it is, the suite fails, the failures are read
-  against a documented floor, and a run is repeated before an extra failure is attributed to the
-  provider — a race hits a different scenario each time, a defect hits the same one.
+  filed and fixed where the backend lives. Until it is, the run fails. A repeated run is
+  a new run with its own result. It helps to find the cause, because a race hits a different scenario
+  each time and a defect hits the same one. A suite that passes only on some runs has a defect to
+  file.
 
-## Capabilities: how a provider says what it cannot do
+## Capabilities
 
 Not every provider implements every optional part of the contract. A provider backed by a static
 file has no meaningful notion of going stale; a provider without a streaming transport cannot emit
 configuration-change events. Forcing those providers to fail scenarios they were never going to
 satisfy makes the suite unadoptable.
 
-Instead, each scenario that exercises an optional capability carries a **tag**, and a provider
-declares which capabilities it supports. Scenarios whose tag is not declared are reported as
-**skipped, with the reason** — never as passed.
+Instead, each scenario that exercises an optional capability carries a **tag**. A provider *declares*
+its capabilities in the adoption, and each declared capability is a *claim* that the
+[run tests](#when-a-run-passes). *Withheld* and *undeclared* both mean not claimed. The feature files
+say *mandatory* for a basic scenario.
 
 | Tag | Meaning |
 | --- | --- |
@@ -248,25 +319,13 @@ declares which capabilities it supports. Scenarios whose tag is not declared are
 | `@standard-reasons` | reports the standard resolution reasons, with the meanings given below |
 | `@caching` | reserved; **not declarable** -- no scenarios yet |
 
-Untagged scenarios are mandatory and always run.
-
 A reserved tag is documented so the vocabulary has a place for the capability when scenarios exist,
-but it must not be declared.
+but it must not be claimed.
 
-> A reserved capability **MUST NOT** be declared, and **MUST NOT** appear in a conformance report's
+> A reserved capability **MUST NOT** be claimed, and **MUST NOT** appear in a conformance report's
 > declaration. A TCK implementation **MUST** refuse one an adopter names.
 
-No
-scenario carries it, so declaring it cannot be verified, cannot produce a skip, and tells a reader
-only that something was claimed and nothing examined -- the vacuous conformance claim this whole
-vocabulary exists to prevent. `@caching` is the only reserved tag left.
-
-This is easy to reintroduce by accident rather than by intent. An adopter who declares "every
-capability except X" picks up every reserved tag on the way past, which is exactly how one
-implementation came to report `@targeting` and `@caching` as declared -- back when both were
-reserved. An implementation offering a "declare everything" convenience should exclude reserved tags
-from it, and should tell an adopter who names one directly rather than passing it silently into a
-report.
+No scenario carries it, so a claim could not be tested. `@caching` is the only reserved tag left.
 
 `@lifecycle` and `@events` are deliberately separate, and conflating them is the mistake this
 vocabulary exists to prevent. Every SDK synthesises `PROVIDER_READY` for a provider that has no
@@ -274,7 +333,7 @@ initialisation step -- the Go SDK's comment says so outright, *"a provider witho
 capability can be assumed to be ready immediately"* -- so a provider with no lifecycle passes the
 readiness scenario without demonstrating anything, exactly as a no-op provider would. A stateless
 HTTP provider such as OFREP is the common case: it observably emits nothing of its own and cannot
-fail initialisation, yet its client still reports `READY`. Such a provider declares neither tag, and
+fail initialisation, yet its client still reports `READY`. Such a provider claims neither tag, and
 the lifecycle scenarios are reported as skipped rather than passing vacuously.
 
 `@reinitialization` is separate from `@lifecycle` for a subtler reason, and it is worth recording how
@@ -312,129 +371,66 @@ provider is the worked example and it differs by transport: its in-process resol
 expires, while at least one language's RPC resolver emits `PROVIDER_ERROR` directly and never
 `PROVIDER_STALE`. Both are conformant. That two transports of one provider answer differently is
 worth knowing — an application switching resolver stops receiving stale events — but it is a
-portability finding, not a conformance failure, and the report should carry it as an undeclared
+portability finding, not a conformance failure, and the report should carry it as an unclaimed
 capability rather than a defect.
 
-The design rule behind this: **a conformance suite that quietly goes green on scenarios it did not
-run is worse than no suite at all** — and, learned later and at some cost, one that reports a
-permitted choice as a failure is not much better. A TCK implementation must report unsupported
-capabilities as skipped and surface the reason, not silently pass or silently omit them; and a
-scenario must be gated whenever the behaviour it asserts is one the specification allows a provider
-to decline.
+The design rule behind this: the suite must show what it did not ask, and it must not report a
+permitted choice as a failure. So a scenario is gated whenever the specification allows a provider to
+decline the behaviour it asserts, unless the suite deliberately makes that behaviour part of its
+[minimum](#when-a-run-passes).
 
 ### Rules for declaring
 
-The six rules below are stated rather than implied because each was discovered by four
-implementations answering the same question differently. They are what makes two reports comparable.
+**Claim a capability when the provider supports all of it.** One failing scenario of a claimed
+capability fails the run. A provider that gets part of it wrong, or chooses not to support it, leaves
+it unclaimed. So does one whose test backend lacks a flag the scenarios need. That last case is
+temporary: write the reason beside the declaration in the adoption, and claim the capability once the
+backend has the flag.
 
-**Once a provider is attempting a capability, declare it when at least one scenario gating it can
-actually be put to the provider, and withhold only when none can.** The unit of this decision is the
-*scenario*, not the tag — which is the part that is easy to miss, and the part three implementations
-got wrong in three different directions.
+**List each claim.** A list written out shows what the provider claims, and a new capability is not
+claimed by accident.
 
-The opening clause is a real condition and not throat-clearing. This rule decides *whether the
-question is askable*; it does not decide whether the provider owes an answer, and that question comes
-first. Where the specification permits declining — `@numeric-coercion` is not defined by any
-requirement, so a provider may simply not coerce — withholding is the honest report however askable
-the scenarios are. Applying this rule to that case turns a permitted choice into a manufactured
-failure, which is the mirror image of the mistake it exists to prevent.
+> A TCK implementation **MUST NOT** offer a "claim all" or an "everything except" helper.
 
-The case that forces it is a backend that does not serve a flag some scenario needs. `@large-integers`
-has exactly one scenario, and it asks for a flag the reference backend does not serve, so nothing
-about that capability can be established and withholding is right. `@numeric-coercion` has three, and
-a backend missing one flag can still be asked the other two — so withholding it hides two answers to
-save one failure. That is not hypothetical: declaring it is how one provider's two resolvers were
-found to *disagree with each other*, one coercing correctly and one not, which no amount of reading
-the source had revealed.
+**Decide by running the suite, not by reading the provider's source.** One provider's shutdown
+reverts its own initialised flag, which reads as support for reuse, while the transport underneath
+cannot be restarted. Another closes its client with nothing visibly reconstructing it, which reads as
+a refusal, and works.
 
-Two consequences worth stating. A scenario that fails because the backend cannot serve its fixture is
-**not** a provider defect and must not be recorded as one — say so in the deviation's summary, or the
-report accuses the provider of the backend's gap. And a capability withheld for a backend gap is
-**temporary** in a way one withheld by choice is not: it should be revisited when the backend gains
-the fixture, so note why, or it will outlive its reason.
+**A capability the language's SDK cannot express is refused by the implementation.** Two exist today:
+`@large-integers` where the integer accessor is 32-bit, and `@numeric-coercion` where the language has
+a single numeric type. No provider in that language can satisfy them until the SDK changes.
 
-**A capability the language's SDK cannot express is refused by the implementation, not left to
-adopters.** Two exist today: `@large-integers` where the integer accessor is 32-bit, and
-`@numeric-coercion` where the language has a single numeric type. Neither says anything about a
-provider -- no provider in that language can satisfy them, and none ever will until the SDK changes.
+> A TCK implementation **MUST** refuse a capability its language's SDK cannot express, and **MUST**
+> report its scenarios with that reason, not as "not claimed".
 
-Leaving it to adopters means every adopter in that language has to know a fact about their language
-and remember to act on it. That is not hypothetical: in one implementation three separate suites
-each left the same capability undeclared, each with its own comment explaining the same property of
-the language. Three places to get it right, and a single wrong one puts a claim in a report that no
-scenario could have verified -- the exact failure the reserved-capability rules prevent, reached by
-another route.
-
-> A TCK implementation **MUST** refuse a capability its language's SDK cannot express, rather than
-> leaving each adopter to withhold it.
-
-So the implementation refuses it at configuration time, as it refuses a reserved capability. **The
-two refusals are not the same thing and their skip reasons must differ.** A reserved capability is
-global and temporary: no scenario anywhere carries the tag, and the reservation expires the moment
-the specification adds one. An inexpressible capability is one language's and permanent: the
-scenarios exist and pass elsewhere. A reader who sees a capability absent from a report needs to know
-which of *"this provider declined"* and *"no provider in this language can be asked"* they are
-looking at, because only the first says anything about the provider.
+A reader needs to know which of *"this provider did not claim it"* and *"no provider in this language
+can be asked"* they are looking at, because only the first says anything about the provider. The
+refusal of a reserved capability is different again: it is global, and it ends when the specification
+adds scenarios.
 
 **A scenario is gated by every capability tag that applies to it, including tags inherited from its
-feature.** Tags compose: a tag on a `Feature` applies to every scenario in it, and a scenario
-carrying its own tag is gated by both. A scenario runs only when **all** of its capabilities are
-declared, and is otherwise reported as skipped naming one of the undeclared ones. This matters for
-reading a result: `lifecycle.feature` carries `@lifecycle` at feature level, so the re-initialization
-scenario inside it needs `@lifecycle` *and* `@reinitialization`, and declaring only the second leaves
-it skipped — a declaration that looks satisfied and examines nothing.
+feature.** `lifecycle.feature` carries `@lifecycle` at feature level, so the re-initialization scenario
+inside it needs `@lifecycle` *and* `@reinitialization`.
 
-**Declare a capability only on evidence from running the suite, never from reading the provider's
-source.** Source inspection is unreliable here in both directions, and demonstrably so: one
-provider's shutdown explicitly reverts its own initialised flag, which reads as support for reuse,
-while the transport underneath cannot be restarted and initialization fails on a deadline. Another
-closes its client with nothing visibly reconstructing it, which reads as a refusal, and works. Run
-the cycle.
+### Known deviations
 
-**A `knownDeviations` entry is for a behaviour the provider is required to have and does not.** The
-requirement must be a numbered `MUST`, or a rule the implementation has bound itself to elsewhere —
-a vendor's own architecture decision, say. Where the specification permits the choice, withholding
-the capability *is* the honest report and a deviation entry would assert a defect that does not
-exist. A false failure is the mirror image of a vacuous pass, and a reader cannot tell them apart
-from the outside. When a scenario fails, find the numbered requirement before concluding anything:
-check whether it is a `MUST`, a `SHOULD`, or explicitly optional.
+A known deviation records a defect: one that keeps a capability unclaimed, so that a reader can tell it
+from a design choice, or one that makes a basic scenario fail, which the deviation then names. It is
+shown in the output as an explanation and never changes a result, so a run with a failing basic
+scenario still fails. Naming a claimed capability in one is a configuration error.
 
-**A deviation is legitimate in two shapes, and the results already tell them apart.** Which one an
-adopter reaches for is the single most consequential thing about this field, so it is stated here
-rather than left to each implementation's documentation — four implementations left to themselves
-produced three different answers, and a consumer comparing their reports would read one field three
-ways.
+**A defect is a behaviour the provider is required to have and does not.** The requirement must be a
+numbered `MUST`, a rule the implementation has bound itself to elsewhere — a vendor's own architecture
+decision, say — or, for a failing basic scenario, the suite's own [minimum](#when-a-run-passes). Where
+the specification permits the choice, leaving the capability unclaimed is the whole report. A flag
+missing from the test backend is not a defect of the provider either.
 
-1. **The capability is declared, the scenario runs, and it fails.** The failure stays in the
-   results and the deviation says it is known, what it is, and where it is tracked.
-2. **The capability is withheld, and the scenarios it gates are skipped.** The deviation explains
-   the absence, so that a reader can tell a defect from a design decision. Both look identical
-   otherwise: scenarios skipped, reason recoverable from the declaration.
-
-**Prefer the first.** The second is honest only when the provider cannot attempt the behaviour at
-all, so that running the scenario would establish nothing. Where the provider does attempt it and
-gets it wrong, withdrawing the capability replaces a failing scenario with a skip and hides a defect
-behind something that looks deliberate — which is the outcome this field exists to prevent, not one
-of its uses. A conformance report is not improved by having fewer failures in it.
-
-**A TCK implementation's own self-tests are the one place where withholding to stay green is
-acceptable**, and it is worth saying so because the rule above otherwise forbids it. Those suites run
-the conformance scenarios against an SDK's in-memory provider as a fixture for the harness; they are
-not an adoption and they produce no report about a third party. They also run in the implementation's
-ordinary build, where a permanently failing scenario is a broken build rather than a finding — and
-nobody downstream can act on it, because the defect belongs to the SDK and the fix is a release away.
-
-So a self-test may leave a capability undeclared for a defect it has identified, on one condition:
-**the defect is pinned by a test of its own**, so that the behaviour is still asserted and the skip
-is not the only record. Go's in-memory self-test does this for `@disabled-flags` against a
-`memprovider` defect fixed upstream but unreleased. An adoption has no such licence: it exists to
-report on a provider, and a skip there is a claim about that provider.
+> A provider **SHOULD** record a known deviation for each such defect it knows of.
 
 **`summary` is required; `issue` is not.** A deviation whose summary is empty records that something
-is wrong without saying what, which leaves a reader worse off than the bare skip or failure it
-accompanies. An untracked deviation is worth declaring even so: naming the defect is what separates
-it from a withheld capability, and a declaration that merely omits the tag cannot say which of the
-two happened. Prefer a tracked one as soon as there is somewhere to point at.
+is wrong without saying what. An untracked deviation is worth stating even so; prefer a tracked one as
+soon as there is somewhere to point at.
 
 **Emit `knownDeviations` only when there is at least one.** An empty array and an absent field are
 not the same claim: stating none asserts that deviations were considered and none found, which no
@@ -452,12 +448,12 @@ them in thirteen places and recorded the narrowing as a deliberate exception; it
 every canonical flag resolves to a value distinct from the caller's default and the value assertion
 already catches a silent fallback.)
 
-**Declaring `@standard-reasons` says "I use the standard vocabulary with the standard meanings", and
-`reason.feature` checks the claim.** A provider that does not declare it loses nothing — its values,
-variants and error codes are asserted elsewhere, on `MUST` requirements. What the declaration adds is
-something a report's reader can act on: anyone building telemetry or debugging on `reason` can see the
-vocabulary was verified rather than assumed. The meanings below are the content of an opt-in claim and
-constrain nobody who does not make it.
+**Claiming `@standard-reasons` says "I use the standard vocabulary with the standard meanings", and
+`reason.feature` checks the claim.** A provider that does not claim it loses nothing — its values
+and error codes are asserted by the basics. What the claim adds is something a report's reader
+can act on: anyone building telemetry or debugging on `reason` can see the vocabulary was verified
+rather than assumed. The meanings below are the content of an opt-in claim and constrain nobody who
+does not make it.
 
 | Situation | Reason |
 | --- | --- |
@@ -470,7 +466,7 @@ constrain nobody who does not make it.
 `STATIC` for the first row is the call worth flagging: `types.md` types `DEFAULT` as *"no dynamic
 evaluation occurred **or** dynamic evaluation yielded no result"*, which a rule-less flag satisfies as
 readily. Two providers can disagree here and both conform. One answering `DEFAULT` is not defective —
-it does not use the standard meanings, and should not declare the tag.
+it does not use the standard meanings, and should not claim the tag.
 
 **`ERROR` asserts agreement, not authorship.** The other four rows rest on
 [1.4.7](./sections/01-flag-evaluation.md#requirement-147), which makes the SDK propagate the
@@ -496,7 +492,7 @@ the dependency is there before reading such a failure.
 
 **Tags compose, and here that is load-bearing.** `TARGETING_MATCH` cannot be observed without
 targeting and `DISABLED` cannot be observed unless the backend distinguishes a disabled flag, so those
-scenarios also carry `@targeting` and `@disabled-flags`. A provider declaring `@standard-reasons`
+scenarios also carry `@targeting` and `@disabled-flags`. A provider claiming `@standard-reasons`
 alone runs the rest and skips those two with their reason.
 
 `@variants` is the same shape, found the hard way: every evaluation scenario once asserted a variant,
@@ -530,38 +526,25 @@ which is scoped to flagd's own implementations, and the tag took the ADR's name 
 vocabularies for one observable property is worse than one borrowed name. **A provider that behaves
 differently is not violating the specification**, and this suite must not be read as saying it is.
 
-That is also why the capability is genuinely optional, rather than optional as a concession to a
-known defect. An earlier draft of this appendix claimed the specification required the behaviour and
-that not declaring the tag was "an admission of a known bug". That was wrong on the first count, and
-therefore on the second.
-
-What remains true is that the observed behaviour is bad for users: flagd narrows `0.5` to `0` with no
-error code at all, in Go and in Java, in both resolvers, so an application receives a plausible value
-and no signal. That is being fixed in
-[open-feature/flagd#1996](https://github.com/open-feature/flagd/issues/1996). **A provider in that
-position should declare the capability and let the scenario fail**, with a `knownDeviations` entry
-beside it: it does coerce, and gets one direction wrong, which is precisely what a skip cannot
-express. An earlier revision of this paragraph said such a provider should withhold the capability
-and explain which it was, and that contradicted the known-deviation rule a few sections above — the
-one place a reader would look to learn the shape. Two of the four implementations followed it into
-exactly the combination that rule exists to discourage, so the wording is corrected here rather than
-worked around there.
-
-Withholding remains right for a provider that **cannot attempt** the behaviour — one whose SDK has a
-single numeric type, where the distinction does not exist to get wrong.
+The observed behaviour is still bad for users: flagd narrows `0.5` to `0` with no error code at all,
+in Go and in Java, in both resolvers, so an application receives a plausible value and no signal.
+That is being fixed in
+[open-feature/flagd#1996](https://github.com/open-feature/flagd/issues/1996). Until it is, such a
+provider leaves the capability unclaimed. Because flagd bound itself to the rule in its own ADR, it
+records a [known deviation](#known-deviations) as well.
 
 Both halves of the rule have scenarios. The lossy half asks for `float-flag` (`0.5`) as an integer
 and expects `TYPE_MISMATCH`; the lossless half asks for `integral-float-flag` (`10.0`) as an integer
-and for `integer-flag` (`10`) as a float, and expects both to succeed. A provider declaring the tag
+and for `integer-flag` (`10`) as a float, and expects both to succeed. A provider claiming the tag
 must satisfy all three — rejecting every float is an easy way to pass the first, and the other two
 are what stop it. A provider whose SDK has a single numeric type, such as JavaScript, cannot
-distinguish the cases at all, so it leaves the tag undeclared and the scenarios are reported as
+distinguish the cases at all, so the implementation refuses the tag and reports the scenarios as
 skipped with that reason.
 
 ### `@string-typing`: the same gap, one type further out
 
 `@string-typing` is the same question reached from the other direction, and it needs stating
-separately because it breaks the reasoning that had kept four scenarios mandatory.
+separately because it breaks the reasoning that had kept four scenarios among the basics.
 
 Every value has a string representation. A backend that stores flag values as strings — Flipt does,
 and so do some Flagsmith configurations — therefore satisfies the string accessor for **every** flag
@@ -570,18 +553,18 @@ and has no mismatch to report. Its flags are strings;
 resolved flag value, and it did.
 
 Nothing in the specification contradicts that, because the specification never says what the type of
-a flag value **is**. `TYPE_MISMATCH` appears exactly once, as a row in the
-[error code table](./types.md), and no requirement obliges anyone to raise it. The only normative
-statement about value type is [Requirement 1.3.4](./sections/01-flag-evaluation.md#requirement-134) —
-a `SHOULD`, and on the **client** rather than the provider. The provider requirements do not mention
-type at all.
+a flag value **is**. `TYPE_MISMATCH` appears exactly once, as a row in the [error code
+table](./types.md), and no requirement obliges anyone to raise it; where the basics expect it, that
+is the suite's own [minimum](#when-a-run-passes). The only normative statement about value type is
+[Requirement 1.3.4](./sections/01-flag-evaluation.md#requirement-134) — a `SHOULD`, and on the
+**client** rather than the provider. The provider requirements do not mention type at all.
 
 So this tag sits upstream of [open-feature/spec#430](https://github.com/open-feature/spec/issues/430), and is tracked as [open-feature/spec#433](https://github.com/open-feature/spec/issues/433):
 that issue asks which accessor a number may satisfy, this one asks what a flag's type is when the
 backend has none. Until the specification answers it the rule is borrowed, exactly as the numeric one
 is, and **a provider that withholds the tag is not violating the specification**.
 
-Four scenarios moved out of the mandatory matrix to make that honest: `boolean-flag`, `integer-flag`
+Four scenarios moved out of the basic matrix to make that honest: `boolean-flag`, `integer-flag`
 and `float-flag` requested as strings, and `object-flag` requested as a string — the last tagged
 `@object` too, since a provider with no structured values cannot be asked at all. The matrix had
 justified keeping them on the grounds that *"is a string a boolean?"* has no defensible wrong answer.
@@ -590,9 +573,8 @@ for rendering another type as a string, which an untyped backend does whether an
 The asymmetry was real and pointed the wrong way. The case came from a Flipt provider written against
 this suite, where those rows failed for a provider behaving reasonably.
 
-Withholding rather than a deviation is the right instrument, for the reason given under
-[Rules for declaring](#rules-for-declaring): a deviation records a required behaviour the provider
-lacks, and this behaviour is not required.
+An unclaimed tag needs no [known deviation](#known-deviations) here, because the behaviour is not
+required.
 
 #### Why this is two capabilities
 
@@ -610,10 +592,9 @@ backend:
 The bottom two rows are the backend: Flagsmith records no native float or structure type, so no
 provider over it can report a mismatch, and the absence is permitted. The top two are not — that
 store does record booleans and integers, two providers answer them, and the third fails them
-because of its own code rather than the backend's shape. Under one tag that provider withholds and
-its defect is reported as a permitted absence, which is the worst of the available outcomes: the
-suite goes quiet on a real bug. Two tags separate the question the backend cannot answer from the
-question a provider got wrong.
+because of its own code rather than the backend's shape. Under one tag, no provider over this backend
+could claim anything, and the two that answer booleans and integers correctly would look the same as
+the one that does not. With two tags, those two claim `@string-typing` and the third cannot.
 
 The general rule this is an instance of: **a capability coarser than the variation providers
 actually show will hide defects inside permitted absences.** When one tag would gate scenarios
@@ -629,7 +610,7 @@ a language fact on every provider's behalf, and would still say nothing in a run
 carried the tag.
 
 That leaves one skip, carrying its reason, as the whole mechanism. A results payload does not need a
-second status to distinguish "undeclared" from "cannot apply": both are skips, the reason says which,
+second status to distinguish "not claimed" from "cannot apply": both are skips, the reason says which,
 and the scenario's own tags say what was being asked. Splitting them into separate statuses, or into
 a parallel declaration field, multiplies the vocabulary that four implementations have to agree on
 without telling a reader anything the reason does not.
@@ -639,7 +620,7 @@ because it is a property of the SDK rather than of the provider. Every language'
 can ask for 2^31 − 1, so that precision scenario is untagged. Only some can ask for 2^53 − 1: Go's
 `ResolveIntValue` is `int64`, but Java's accessor is a 32-bit `Integer`, and a provider cannot
 resolve a value the accessor has no room for. That scenario carries `@large-integers`, which a
-provider on a 32-bit accessor leaves undeclared. Nothing above 2^53 − 1 is asked for: JavaScript
+provider on a 32-bit accessor cannot claim. Nothing above 2^53 − 1 is asked for: JavaScript
 cannot represent it, and what a provider owes a value that does not fit the requested accessor is
 the open question in [open-feature/spec#430](https://github.com/open-feature/spec/issues/430).
 
@@ -665,7 +646,7 @@ the two disagree silently and the copy wins.
 
 Wire the fetch into the build rather than relying on whoever moves the pin to remember a second
 command. Where the assets arrive as an immutable, checksummed dependency the problem does not arise,
-and that is worth preferring. A guard that catches one symptom — a declared capability no scenario
+and that is worth preferring. A guard that catches one symptom — a claimed capability no scenario
 carries, say — is worth having and is not a substitute: a pin that changes only the *content* of a
 scenario passes every such guard and still tests the wrong thing.
 
@@ -717,11 +698,6 @@ with every other adoption run against the same backend.
 This is what makes the conformance claim portable: another language's TCK drives the same endpoints
 against the same stack and must get the same answers.
 
-### Gate on capabilities
-
-> A TCK implementation **MUST** report a scenario gated on an undeclared capability as skipped with
-> its reason, and **MUST NOT** report it as passed.
-
 ### Run scenarios serially
 
 > A TCK implementation **MUST** run scenarios serially.
@@ -742,9 +718,9 @@ provider — produces a suite that passes while proving nothing, because the pat
 the path the contract describes.
 
 Connection-dependent scenarios (`@stale`, `@unavailable`) have no meaning without a connection, so a
-backend-less provider leaves those capabilities undeclared and they are skipped. An in-process
+backend-less provider leaves those capabilities unclaimed and they are skipped. An in-process
 control path should **fail loudly** if a connection operation is reached anyway — that means a
-capability was declared that the harness cannot back up, which is a test-configuration bug rather
+capability was claimed that the harness cannot back up, which is a test-configuration bug rather
 than a provider defect.
 
 **Which of the two paths a run used is stated by the control, not inferred by the harness, and it is
@@ -759,22 +735,16 @@ path it used is not finished.
 
 ### Running the suite in CI
 
-Guidance rather than a rule — a pipeline is a repository's own business — but leaving it unwritten
-produced four different mechanisms and one unnoticed consequence.
+Each provider decides in its repository whether a failing suite blocks a merge.
 
-**An adoption suite is not a required gate while real gaps remain.** Its honest output is red — filed
-provider defects, missing backend fixtures, unimplemented capabilities — and a red result is the suite
-working. Making it block a merge forces someone to silence it, and the cheapest way to silence a
-conformance suite is to stop asking the question.
+> An adoption **MUST NOT** turn a failing run into a passing check by any mechanism, be it an ignore
+> flag, an advisory file, an expected-failure marker or a CI setting.
 
-So **exclude it from the default build, and make the exclusion explicit.** Two mistakes to avoid,
-both observed:
+The rest of this section is guidance.
 
-- **An exclusion something else undoes.** The question is not whether one exists but whether any
-  profile, target or job re-enables it. All four languages believed their suites were excluded; all
-  four were running them, red and unwatched, by four different routes.
-- **An exclusion nobody wrote down**, which is indistinguishable from an oversight. State it where an
-  adopter will read it.
+**If the suite is not part of the default build, write that down where an adopter will read it**, and
+check whether any profile, target or job re-enables it. All four languages believed their suites were
+excluded, and all four were running them unwatched, by four different routes.
 
 Provide a single documented command that runs the suite deliberately, and **keep the adoption
 typechecked by something that runs ordinarily**, even though it does not execute — a conformance
@@ -792,16 +762,13 @@ as the run, silently, because nothing fails when nothing compiles; removing an e
 *into* a build that cannot compile it, which at least fails loudly. Assert it rather than assume it —
 introduce a deliberate compile error and confirm the ordinary build rejects it.
 
-**Give it a step of its own, rather than folding it into an existing end-to-end suite.** This holds
-whatever is decided about gating, and the reason is what a result *means* rather than how long it
-takes. A dedicated step reports on **conformance**; the same scenarios inside a provider's own e2e
-suite report that a test passed or failed, and a reader has to go and find out which kind.
+**Give it a step of its own, rather than folding it into an existing end-to-end suite.** The reason
+is what a result *means* rather than how long it takes. A dedicated step reports on **conformance**;
+the same scenarios inside a provider's own e2e suite report that a test passed or failed, and a
+reader has to go and find out which kind.
 
-Note that this is about a build target, not a CI job, and the two are easy to conflate — a suite can
-have a step of its own that no pipeline invokes, which is the position every implementation is in
-while the gating question below is open. The step still earns its place: a maintainer running it by
-hand gets an unambiguous answer rather than a mixed one, and if gating is resolved in favour of
-running it, the thing to gate on already exists and is already scoped correctly.
+This is about a build target, not a CI job. A maintainer running it by hand gets an unambiguous
+answer, and a repository that wants conformance to block a merge has the right thing to gate on.
 
 **Keep the conformance suite separable from the provider's other suites, and do not select it by
 naming convention.** The unit does not matter — a directory, a module, a project, whatever the
@@ -819,19 +786,6 @@ Filing the conformance suite *inside* the provider's end-to-end directory is the
 level down. It says the suite is a kind of end-to-end test, which is what a step of its own exists to
 deny — and where the end-to-end suite is its own module, it also drags the conformance suite's
 dependencies, container libraries and all, into tests that never use them.
-The two also differ in what a failure means: an e2e suite is expected green, so a failure is a
-regression, while a conformance suite carries failures by design — a declared `knownDeviation` fails
-its scenario deliberately, and that failure is correct output until the defect is fixed upstream.
-Sharing one signal between "you broke something" and "this is the known state" reliably ends with
-somebody silencing the informative half.
-
-> **The gating half of this section is provisional.** It rests on the premise that a conformance
-> run's output is unavoidably red, and therefore cannot be a required gate. That premise is under
-> discussion in [open-feature/spec#417](https://github.com/open-feature/spec/issues/417): if a run is
-> judged by whether its **results match its declaration** — every failure covered by a declared
-> deviation, every skip gated by an undeclared capability, and every declared deviation still
-> failing something — then a healthy adoption is green in its steady state, deviations included, and
-> the suite can be a required gate after all. The separation advice above is unaffected either way.
 
 ## The runner
 
@@ -904,20 +858,20 @@ themselves rather than about a provider.
 The tag is reserved because nothing carries it; if something now does, the reservation has expired and
 the vocabulary is stale.
 
-> A TCK implementation **MUST** fail the run when a declarable capability gates no collected scenario.
+> A TCK implementation **MUST** fail the run when a declarable capability gates no canonical scenario.
 
 Either the assets are not the ones the implementation thinks it shipped, or a capability has outlived
-its scenarios — and in both cases a provider can declare it and be told nothing.
+its scenarios.
 
 > A TCK implementation **MUST** fail the run when a collected scenario carries a capability tag the
 > implementation's vocabulary does not know.
 
 This is the previous check's own direction reversed, and it is the one that is easy to leave out. An
-unknown tag gates nothing, so its scenarios stay **mandatory for every adopter** — a suite that has
-not learned a new capability does not report a new capability, it silently keeps demanding the old
-behaviour. All four reference implementations ignored an unknown tag rather than failing, and the
-symptom is a provider that legitimately withholds the capability showing unexplained failures while
-every other provider stays green. Nothing in the results says why.
+unknown tag gates nothing, so its scenarios run **for every adopter, as if they were basics** — a
+suite that has not learned a new capability does not report a new capability, it silently keeps
+demanding the old behaviour. All four reference implementations ignored an unknown tag rather than
+failing, and the symptom is a provider that legitimately withholds the capability showing
+unexplained failures while every other provider stays green. Nothing in the results says why.
 
 > A TCK implementation **MUST** fail the run when a run-integrity check cannot be performed, rather
 > than skipping it.
@@ -973,7 +927,7 @@ by the time it exists the cost of retrofitting the extension point is paid by so
 it makes the cheap thing happen while it is still cheap.
 
 The mechanism is the implementation's own — a classpath scan, a `conftest.py`, two configuration
-fields — and this appendix does not prescribe one. What it does prescribe is the four properties that
+fields — and this appendix does not prescribe one. What it does prescribe is the properties that
 keep an extension from quietly becoming a conformance claim.
 
 > Extension scenarios **MUST** be distinguishable from canonical ones in the results.
@@ -998,30 +952,14 @@ classpath or a bundle legitimately reports `classpath:gherkin/errors.feature`; t
 the runner and the results format, neither of which this appendix defines, and stripping it is the
 consumer's job rather than the implementation's.
 
-**An extension must not shadow a canonical scenario.** The same partition provides this: an
-extension file cannot occupy a canonical path, so it can add questions but never replace one.
+**An extension can add questions, but never replace one.** The same partition provides this, because an
+extension file cannot occupy a canonical path. Its scenarios never stand in for a canonical scenario,
+and they never back a claim.
 
-**Extension scenarios must never satisfy a canonical scenario.** An adopter's feature is an addition
-to the canonical set, not a substitute for part of it. A rule under which supplying enough scenarios
-of your own made the canonical ones optional would defeat the point of having a canonical set.
-
-**A run that did not execute the canonical set in full must fail.** This is the one that needs
-stating because it is not obvious, and because it was found by accident rather than by design: a
-test selector matching a single scenario name produced a green suite and a **well-formed conformance
-report describing one scenario out of the whole canonical set**. A mis-wired extension
-filesystem does the same.
-There is no field in the report a consumer could read to notice — the schema is closed and the
-envelope carries no expected count — so failing the run is the only lever the implementation has.
-
-Two details of that check are worth recording, because both are easy to get wrong:
-
-- **The expectation must come from the same parser the runner uses**, not a second one written for
-  the check. A parser of the implementation's own will disagree with the runner about exactly the
-  cases that matter — an `Examples` block carrying its own tags, scenarios nested in a `Rule` — and
-  the expectation has to be what a full run would actually have produced.
-- **A capability-gated skip is not a gap.** The scenario ran the gate and is reported as skipped with
-  its reason, so the question was put and declined. Treating that as a gap would force every provider
-  to declare every capability, which is the opposite of what the vocabulary is for.
+**The list of canonical scenarios a run has to cover must come from the parser the runner uses**, not
+from a second one written for the check. A second parser will disagree with the runner about exactly
+the cases that matter, such as an `Examples` block carrying its own tags or scenarios nested in a
+`Rule`.
 
 ## Reference implementation
 
@@ -1067,10 +1005,10 @@ belong here rather than in any one implementation:
 - **Coverage of the numbered requirements.** Mapped against
   [the provider requirements](./sections/02-providers.md), leaving out 2.8.5.1 (it constrains the SDK)
   and 2.2.8.1 (a language-binding property, not observable at runtime), the suite covers 10 of the
-  14 `MUST` requirements in scope, all 5 `SHOULD` — 2.2.4 only for a provider declaring `@variants`,
-  and 2.2.5 only for one declaring `@standard-reasons` — and 1 of 6 `MAY`. The `MUST` gaps are
-  2.3.1 (the provider hook mechanism, a compile-time
-  property in typed languages with little to observe at runtime), 2.2.10 (flag metadata structure,
+  14 `MUST` requirements in scope, counting scenarios behind capability tags, all 5 `SHOULD` — 2.2.4
+  only for a provider claiming `@variants`, and 2.2.5 only for one claiming `@standard-reasons` —
+  and 1 of 6 `MAY`. The `MUST` gaps are 2.3.1 (the provider hook mechanism, a compile-time property in
+  typed languages with little to observe at runtime), 2.2.10 (flag metadata structure,
   blocked with 2.2.9 on the canonical flag set defining
   none), 2.4.4 (a domain-scoped provider accepts its bound domain, which is as much SDK as provider
   behaviour) and 2.8.4 (`PROVIDER_CONTEXT_CHANGED`). The last is the largest hole: context

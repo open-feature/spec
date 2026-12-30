@@ -20,10 +20,11 @@ These validate a **provider** against a real backend. For assets that validate a
 ## Capabilities
 
 Not every provider implements every optional part of the contract. A scenario exercising one
-carries a tag; a provider declares what it supports, and a scenario gated on an undeclared tag is
-reported **skipped, with the reason** — never as passed. The tag vocabulary and what each tag
-asserts are in
-[Appendix F](../../appendix-f-provider-conformance.md#capabilities-how-a-provider-says-what-it-cannot-do),
+carries a tag, and a provider declares what it supports. Nothing is claimed by default. A scenario
+gated on an undeclared tag is reported **skipped, with the reason** — never as passed. Untagged
+scenarios always run. The full rule is in
+[When a run passes](../../appendix-f-provider-conformance.md#when-a-run-passes). The tag vocabulary
+and what each tag asserts are in [Appendix F](../../appendix-f-provider-conformance.md#capabilities),
 which owns them; repeating the table here would give it two homes that can disagree.
 
 ## These three travel together
