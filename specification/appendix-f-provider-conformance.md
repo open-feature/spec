@@ -159,7 +159,9 @@ namespace.
 
 - Refuse a reserved capability, and refuse one the language's SDK cannot express.
 - Offer no "claim all" and no "everything except" helper.
-- Refuse a known deviation that names a claimed capability.
+- Refuse a known deviation that names a claimed capability, or a scenario that is unknown or not a
+  basic one.
+- Warn about a known deviation whose basic scenario passes, and leave it out of a report.
 - Fail the run when a reserved tag reaches a collected scenario, or when a declarable capability gates
   no canonical one.
 
@@ -421,7 +423,11 @@ inside it needs `@lifecycle` *and* `@reinitialization`.
 A known deviation records a defect: one that keeps a capability unclaimed, so that a reader can tell it
 from a design choice, or one that makes a basic scenario fail, which the deviation then names. It is
 shown in the output as an explanation and never changes a result, so a run with a failing basic
-scenario still fails. Naming a claimed capability in one is a configuration error.
+scenario still fails.
+
+Naming a claimed capability, or a scenario that is unknown or not a basic one, is a configuration error
+and is refused before the run. If the named basic scenario passes, the entry is outdated: the output
+warns and names the entry to remove, and a report leaves it out. The command does not fail for it.
 
 **A defect is a behaviour the provider is required to have and does not.** The requirement must be a
 numbered `MUST`, a rule the implementation has bound itself to elsewhere — a vendor's own architecture
