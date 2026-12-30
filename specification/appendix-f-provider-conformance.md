@@ -674,23 +674,14 @@ report is wrong and the results stand.
 `provenance` is optional and records where a report came from: `runUrl`, `commit`, `timestamp` and an
 optional signed `attestation`.
 
-It exists because **a report is a claim, not an audit**. Everything else in the document is what the
-provider says about itself, and a consumer comparing two providers' reports — or deciding whether to
-publish a badge from one — has no way to tell a report produced by a CI run against a tagged commit
-from one produced by hand on a laptop. `provenance` is what lets that consumer decide how much to
-trust the rest.
+**A report is a claim, not an audit.** It is what the provider says about itself, and `provenance` lets
+a reader decide how much to trust it, for example by telling a CI run against a tagged commit from a
+run on a laptop.
 
-It is optional rather than required because the facts in it are properties of the environment that
-ran the suite, not of the provider or the TCK. A TCK implementation cannot invent them: outside CI
-there is no run URL, and a working tree with uncommitted changes has no commit that describes what
-was actually executed. A report that filled the field in anyway would be worse than one that omits
-it, because the whole value of the field is that its contents can be checked.
-
-**No TCK implementation is required to emit it, and at the time of writing none does.** It is
-specified here so that the first one to need it does not invent a second shape for the same facts,
-and so that a reader who finds the field absent knows that means "not stated" rather than "this
-implementation calls it something else". Where a suite runs in CI and the information is available,
-populating it is encouraged; a consumer must treat its absence as unremarkable.
+A TCK implementation need not write it, and none does so far. Where a suite runs in CI and the facts
+are known, writing it is encouraged. It should not be filled with facts that cannot be checked, such as
+a commit for a working tree with uncommitted changes. A missing field means "not stated", and a reader
+must treat that as unremarkable.
 
 ## Implementing the suite in a language
 
