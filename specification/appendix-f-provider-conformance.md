@@ -658,9 +658,10 @@ Three fields add what the results do not say:
   either not claimed or [cannot be expressed in the language](#capabilities-a-language-cannot-express).
   The skip reason in the results says which.
 - **`verdict`** holds the [two results](#when-a-run-passes) the test command reached, each `passed` or
-  `failed`: `conformance`, and `ownTests` whenever the adoption configures any extension feature file or
-  step definition, even if none of them loads. They are stated because the results cannot always show
-  them: an extension file that does not load leaves no scenario behind.
+  `failed`: `conformance`, and `ownTests` when the adoption configures extension feature files, even if
+  none loads or none is found. Otherwise `ownTests` is left out, because steps alone test nothing. The
+  verdict is stated because the results cannot always show it: an extension feature file that does not
+  load leaves no scenario behind.
 - **`knownDeviations`** are the [defects](#known-deviations) the provider author acknowledges. Each entry
   names either the unclaimed capability or the failing basic scenario it explains. It tells a defect
   from a choice, which a skip cannot, and it never changes the verdict. An outdated entry, whose basic

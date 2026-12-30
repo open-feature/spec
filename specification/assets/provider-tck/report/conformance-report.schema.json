@@ -150,7 +150,7 @@
       }
     },
     "verdict": {
-      "description": "The two results of the run, as the test command decided them under Appendix F's rule 'When a run passes'. The command fails when either is 'failed'. A report with no 'failed' value means the command passed. They are stated because the results payload cannot always show them: an extension file that does not load leaves no scenario behind. A partial run and a run with no result write no report, so a failed conformance here means that at least one canonical scenario failed. It can be recomputed from the results and the declaration; where the two disagree, the report is wrong and the results stand.",
+      "description": "The two results of the run, as the test command decided them under Appendix F's rule 'When a run passes'. The command fails when either is 'failed'. A report with no 'failed' value means the command passed. They are stated because the results payload cannot always show them: an extension feature file that does not load leaves no scenario behind. A partial run and a run with no result write no report, so a failed conformance here means that at least one canonical scenario failed. It can be recomputed from the results and the declaration; where the two disagree, the report is wrong and the results stand.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -165,7 +165,7 @@
           ]
         },
         "ownTests": {
-          "description": "The provider's extension scenarios. Present whenever the adoption configures any extension feature file or step definition, even if none of them loads. Omitted otherwise, so that nothing is reported as passed that does not exist.",
+          "description": "The provider's extension scenarios. Present when the adoption configures extension feature files, even if none loads or none is found; an empty folder fails the command, so it is 'failed' here. Otherwise left out, because steps alone test nothing.",
           "enum": [
             "passed",
             "failed"
