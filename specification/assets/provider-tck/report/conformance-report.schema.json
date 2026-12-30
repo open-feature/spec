@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://openfeature.dev/schema/provider-tck/conformance-report-1.json",
   "title": "OpenFeature provider conformance report",
-  "description": "The machine-readable result of one run of the provider conformance suite (Appendix F) against one provider in one configuration. This document is an envelope: it identifies what was tested, what the provider claims, and where the executed results are. The results themselves are a standard format (Cucumber Messages), not something this specification defines. See https://github.com/open-feature/spec/issues/424.",
+  "description": "The machine-readable result of one run of the provider conformance suite (Appendix F) against one provider in one configuration. This document is an envelope: it identifies what was tested, what the provider claims, whether the run passed, and where the executed results are. The results themselves are a standard format (Cucumber Messages), not something this specification defines. A run in which a canonical scenario should have run and did not writes no report, and neither does one in which a run-integrity check failed or could not be performed. See https://github.com/open-feature/spec/issues/424.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -12,6 +12,7 @@
     "tck",
     "backend",
     "declaration",
+    "verdict",
     "results"
   ],
   "properties": {
@@ -89,7 +90,7 @@
       ],
       "properties": {
         "implementation": {
-          "description": "Which TCK implementation produced this, e.g. 'go-sdk-contrib/tools/provider-tck'.",
+          "description": "Which TCK implementation produced this, e.g. 'go-sdk-contrib/tools/tck'.",
           "type": "string",
           "minLength": 1
         },
@@ -131,7 +132,7 @@
       }
     },
     "declaration": {
-      "description": "The capability set this provider claims, as Gherkin tags including the leading at-sign. This is an INPUT to reading the results, not a summary of them, which is why it cannot be derived from the results payload and has to be stated here. A skipped scenario in the payload says the question was not put to this provider; the declaration is what says why. Given the declaration and a scenario's tags, most skips follow without needing a per-scenario explanation. NOT ALL OF THEM, and the exception is worth reading before building on this field: a capability may be absent because the provider declined it, or because the language's SDK cannot express it at all -- @numeric-coercion where the language has a single numeric type, @large-integers on a 32-bit accessor. Only the first says anything about the provider. The two are indistinguishable from the declaration alone, because an inexpressible capability is absent from every declaration in that language and no implementation permits declaring it. Appendix F records which capabilities that applies to per language, and the results payload carries the distinction per skip: a skip for an inexpressible capability says the SDK cannot ask the question, not that the provider declined. A consumer comparing providers across languages should read the skip reason rather than inferring from the declaration.",
+      "description": "The capabilities this configuration claims, as Gherkin tags including the leading at-sign. This is an input to reading the results, so it has to be stated here: a skipped scenario says only that it was not run. A capability that is absent here was either not claimed, by choice or because of a defect (see knownDeviations), or the language's SDK cannot express it, such as @numeric-coercion where the language has a single numeric type. Only the first says anything about the provider. The declaration cannot tell the two apart; the skip reason in the results does, and Appendix F lists the capabilities a language cannot express. A consumer comparing providers across languages should read the skip reason.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -139,12 +140,36 @@
       ],
       "properties": {
         "declared": {
-          "description": "Capabilities the provider declares AND that the executed suite gates on. A scenario tagged with anything absent from this list is expected to be skipped in the results payload.\n\nA capability that no executed scenario carries MUST NOT appear here, even when the provider genuinely supports it. Such a capability cannot produce a skip, so it plays no part in interpreting the results -- and listing it invites a reader to believe it was verified when nothing examined it. That is the vacuous conformance claim the capability vocabulary exists to prevent, and it is easy to reintroduce: an adopter declaring 'everything except X' picks up every reserved tag in the vocabulary along the way.\n\nAn implementation that finds a declared capability the suite does not test should say so where the adopter will see it -- a warning or a failed run -- rather than quietly passing it through to the report. Silence in the report and silence to the adopter are not the same thing.",
+          "description": "Every capability the provider claims. A canonical scenario tagged with anything absent from this list is skipped in the results. An empty list is valid: nothing is claimed by default, and then only the basics run.\n\nEach capability listed here was tested, because a claim that no canonical scenario can test is refused before the run. A reserved capability, or one the language's SDK cannot express, never appears.",
           "type": "array",
           "items": {
             "type": "string",
             "pattern": "^@[a-z0-9-]+$"
           }
+        }
+      }
+    },
+    "verdict": {
+      "description": "The two results of the run, as the test command decided them under Appendix F's rule 'When a run passes'. The command fails when either is 'failed'. A report with no 'failed' value means the command passed. They are stated because the results payload cannot always show them: an extension file that does not load leaves no scenario behind. A partial run and a run with no result write no report, so a failed conformance here means that at least one canonical scenario failed. It can be recomputed from the results and the declaration; where the two disagree, the report is wrong and the results stand.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "conformance"
+      ],
+      "properties": {
+        "conformance": {
+          "description": "The canonical scenarios: the basics and those whose capabilities are all claimed.",
+          "enum": [
+            "passed",
+            "failed"
+          ]
+        },
+        "ownTests": {
+          "description": "The provider's extension scenarios. Present whenever the adoption configures any extension feature file or step definition, even if none of them loads. Omitted otherwise, so that nothing is reported as passed that does not exist.",
+          "enum": [
+            "passed",
+            "failed"
+          ]
         }
       }
     },
@@ -183,7 +208,7 @@
       }
     },
     "knownDeviations": {
-      "description": "Deviations the provider acknowledges. Optional, and an empty list is not the same as an absent one: stating none is a claim, omitting the field is silence.",
+      "description": "Defects the provider acknowledges. An explanation: an entry never changes the verdict. An outdated entry, whose basic scenario passes, is left out. Optional, and an empty list is not the same as an absent one: stating none is a claim, omitting the field is silence.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/knownDeviation"
@@ -212,22 +237,64 @@
       }
     }
   },
+  "if": {
+    "required": [
+      "knownDeviations"
+    ],
+    "properties": {
+      "knownDeviations": {
+        "contains": {
+          "required": [
+            "scenario"
+          ]
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "verdict": {
+        "properties": {
+          "conformance": {
+            "const": "failed"
+          }
+        }
+      }
+    }
+  },
   "$defs": {
     "knownDeviation": {
-      "description": "A gap the provider is known to have against something the specification does not treat as optional. It is distinct from an undeclared capability, which is a choice, and from a not-applicable one, which is impossible -- this is a defect that is acknowledged rather than hidden. Three of the four implementations needed it before it existed: flagd narrows floats to integers in two languages, and one Python scenario is marked as an expected failure against an SDK bug. Appendix F states which of the two legitimate shapes to prefer: declaring the capability and letting the scenario fail, over withholding the capability so its scenarios skip.",
+      "description": "A behaviour the provider is required to have and does not, as Appendix F defines it. An entry names either the capability the defect keeps unclaimed or the basic scenario it makes fail. A capability left unclaimed by choice, or one the language's SDK cannot express, is not a deviation. Naming a claimed capability, or a scenario that is unknown or not a basic one, is a configuration error that is refused before the run; this schema cannot check it.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "summary"
       ],
+      "oneOf": [
+        {
+          "required": [
+            "capability"
+          ]
+        },
+        {
+          "required": [
+            "scenario"
+          ]
+        }
+      ],
       "properties": {
         "capability": {
-          "description": "The capability the deviation concerns, if it maps to one. Omitted when the deviation is against a mandatory scenario, which belongs to no capability.",
+          "description": "The capability the defect keeps unclaimed. Must not appear in declaration.declared.",
           "type": "string",
           "pattern": "^@[a-z0-9-]+$"
         },
+        "scenario": {
+          "description": "The name of the failing basic scenario, as written in the feature file. Scenario names are unique across the canonical feature files. For a Scenario Outline this is the name of the outline; the summary says which rows fail. An entry that names a scenario requires verdict.conformance to be 'failed', because an entry whose scenario passes is left out.",
+          "type": "string",
+          "minLength": 1
+        },
         "issue": {
-          "description": "Where the gap is tracked. Optional: an untracked deviation is still worth declaring, because naming the defect is what distinguishes it from a capability the provider chose to withhold. Prefer a tracked one as soon as there is somewhere to point at.",
+          "description": "Where the gap is tracked. Optional: an untracked deviation is still worth declaring, because naming the defect is what distinguishes it from a capability left unclaimed by choice. Prefer a tracked one as soon as there is somewhere to point at.",
           "type": "string",
           "format": "uri"
         },
