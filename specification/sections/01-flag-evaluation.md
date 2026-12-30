@@ -455,6 +455,8 @@ stateDiagram-v2
     READY --> ERROR:#ast;
     ERROR --> READY:#ast;
     READY --> STALE:#ast;
+    NOT_READY --> STALE:#ast;
+    ERROR --> STALE:#ast;
     STALE --> READY:#ast;
     STALE --> ERROR:#ast;
     READY --> NOT_READY:shutdown()
@@ -467,7 +469,7 @@ stateDiagram-v2
     classDef client fill:#888
 ```
 
-\* transitions occurring when associated events are spontaneously emitted from the provider
+\* transitions occurring when associated events are emitted from the provider, spontaneously or during `initialize()`
 
 <span style={{ color: '#888' }}>█</span> only defined in static-context (client-side) paradigm
 
