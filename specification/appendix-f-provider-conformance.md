@@ -629,7 +629,7 @@ the open question in [open-feature/spec#430](https://github.com/open-feature/spe
 ## The conformance report
 
 A run may emit a **conformance report**: a machine-readable document saying what was tested, what the
-provider claimed, whether the run passed, and where the results are. Its shape is fixed by
+provider claimed, whether conformance passed, and where the results are. Its shape is fixed by
 [`assets/provider-tck/report/conformance-report.schema.json`](./assets/provider-tck/report/conformance-report.schema.json),
 and it is deliberately a transcription of that schema in every language rather than whatever each
 language finds convenient, because the point of the format is that four implementations emit the
@@ -639,8 +639,9 @@ Emitting one is optional. A developer running the suite locally wants a pass or 
 document; CI publishing a claim wants the document. Nothing about a provider's conformance depends
 on whether a report was written.
 
-A run with a failed scenario does get a report. A partial run does not, and neither does a run with
-[no result](#when-a-run-passes). So a report with no `failed` value means the command passed.
+A run with a failed canonical scenario does get a report. A partial run does not, and neither does a
+run with [no result](#when-a-run-passes). The provider's own tests are not part of the report, so the
+command can fail because of them while the report says that conformance passed.
 
 > A TCK implementation **MUST NOT** write a report for a run in which a canonical scenario should have
 > run and did not, or in which a [run-integrity check](#run-integrity-checks) failed or could not be
@@ -657,14 +658,11 @@ Three fields add what the results do not say:
   because a claim that nothing can test is refused before the run. A capability missing here was
   either not claimed or [cannot be expressed in the language](#capabilities-a-language-cannot-express).
   The skip reason in the results says which.
-- **`verdict`** holds the [two results](#when-a-run-passes) the test command reached, each `passed` or
-  `failed`: `conformance`, and `ownTests` when the adoption configures extension feature files, even if
-  none loads or none is found. Otherwise `ownTests` is left out, because steps alone test nothing. The
-  verdict is stated because the results cannot always show it: an extension feature file that does not
-  load leaves no scenario behind.
+- **`conformance`** is the [conformance result](#when-a-run-passes) of the run, `passed` or `failed`.
+  Only the canonical scenarios in the results file count for it.
 - **`knownDeviations`** are the [defects](#known-deviations) the provider author acknowledges. Each entry
   names either the unclaimed capability or the failing basic scenario it explains. It tells a defect
-  from a choice, which a skip cannot, and it never changes the verdict. An outdated entry, whose basic
+  from a choice, which a skip cannot, and it never changes the result. An outdated entry, whose basic
   scenario passes, is left out. The field is omitted when empty, which is silence rather than a claim
   of having no known gaps.
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://openfeature.dev/schema/provider-tck/conformance-report-1.json",
   "title": "OpenFeature provider conformance report",
-  "description": "The machine-readable result of one run of the provider conformance suite (Appendix F) against one provider in one configuration. This document is an envelope: it identifies what was tested, what the provider claims, whether the run passed, and where the executed results are. The results themselves are a standard format (Cucumber Messages), not something this specification defines. A run in which a canonical scenario should have run and did not writes no report, and neither does one in which a run-integrity check failed or could not be performed. See https://github.com/open-feature/spec/issues/424.",
+  "description": "The machine-readable result of one run of the provider conformance suite (Appendix F) against one provider in one configuration. This document is an envelope: it identifies what was tested, what the provider claims, whether conformance passed, and where the executed results are. The results themselves are a standard format (Cucumber Messages), not something this specification defines. A run in which a canonical scenario should have run and did not writes no report, and neither does one in which a run-integrity check failed or could not be performed. See https://github.com/open-feature/spec/issues/424.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -12,7 +12,7 @@
     "tck",
     "backend",
     "declaration",
-    "verdict",
+    "conformance",
     "results"
   ],
   "properties": {
@@ -149,29 +149,12 @@
         }
       }
     },
-    "verdict": {
-      "description": "The two results of the run, as the test command decided them under Appendix F's rule 'When a run passes'. The command fails when either is 'failed'. A report with no 'failed' value means the command passed. They are stated because the results payload cannot always show them: an extension feature file that does not load leaves no scenario behind. A partial run and a run with no result write no report, so a failed conformance here means that at least one canonical scenario failed. It can be recomputed from the results and the declaration; where the two disagree, the report is wrong and the results stand.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "conformance"
-      ],
-      "properties": {
-        "conformance": {
-          "description": "The canonical scenarios: the basics and those whose capabilities are all claimed.",
-          "enum": [
-            "passed",
-            "failed"
-          ]
-        },
-        "ownTests": {
-          "description": "The provider's extension scenarios. Present when the adoption configures extension feature files, even if none loads or none is found; an empty folder fails the command, so it is 'failed' here. Otherwise left out, because steps alone test nothing.",
-          "enum": [
-            "passed",
-            "failed"
-          ]
-        }
-      }
+    "conformance": {
+      "description": "The conformance result of the run, under Appendix F's rule 'When a run passes'. Only the canonical scenarios in the results file count for it. The provider's own tests are not part of the report, so the test command can fail because of them while this says 'passed'. A partial run and a run with no result write no report, so 'failed' means that at least one canonical scenario failed. The value can be recomputed from the results and the declaration; where the two disagree, the report is wrong and the results stand.",
+      "enum": [
+        "passed",
+        "failed"
+      ]
     },
     "results": {
       "description": "Where the executed results live, and in what format. The results themselves are deliberately NOT defined by this schema: per-scenario outcomes, tags, Scenario Outline row identity and the executed feature source are all already specified by Cucumber Messages, and defining them again here would create a second format to maintain and version and two places for the same fact to disagree.\n\nIt is referenced rather than inlined because a Messages stream carries the feature sources and so is far larger than this envelope, and because a consumer deciding whether it cares about a report should not have to download the whole run to find out.",
@@ -208,7 +191,7 @@
       }
     },
     "knownDeviations": {
-      "description": "Defects the provider acknowledges. An explanation: an entry never changes the verdict. An outdated entry, whose basic scenario passes, is left out. Optional, and an empty list is not the same as an absent one: stating none is a claim, omitting the field is silence.",
+      "description": "Defects the provider acknowledges. An explanation: an entry never changes the result. An outdated entry, whose basic scenario passes, is left out. Optional, and an empty list is not the same as an absent one: stating none is a claim, omitting the field is silence.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/knownDeviation"
@@ -253,12 +236,8 @@
   },
   "then": {
     "properties": {
-      "verdict": {
-        "properties": {
-          "conformance": {
-            "const": "failed"
-          }
-        }
+      "conformance": {
+        "const": "failed"
       }
     }
   },
@@ -289,7 +268,7 @@
           "pattern": "^@[a-z0-9-]+$"
         },
         "scenario": {
-          "description": "The name of the failing basic scenario, as written in the feature file. Scenario names are unique across the canonical feature files. For a Scenario Outline this is the name of the outline; the summary says which rows fail. An entry that names a scenario requires verdict.conformance to be 'failed', because an entry whose scenario passes is left out.",
+          "description": "The name of the failing basic scenario, as written in the feature file. Scenario names are unique across the canonical feature files. For a Scenario Outline this is the name of the outline; the summary says which rows fail. An entry that names a scenario requires conformance to be 'failed', because an entry whose scenario passes is left out.",
           "type": "string",
           "minLength": 1
         },
