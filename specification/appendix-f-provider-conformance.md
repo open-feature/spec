@@ -81,12 +81,13 @@ three parts:
    execution and are reported separately. If one carries a capability tag, it too runs only when that
    capability is claimed; the own tests list the scenarios skipped for this reason.
 
-A run gives two results, and the test command fails when either one fails:
+A run gives two results, the second only if the provider configures extension feature files. The test
+command fails when either one fails:
 
 | Result | Fails when |
 | --- | --- |
 | **Conformance** | a basic scenario failed or did not run; a scenario whose capabilities are all claimed failed or did not run; or a claimed capability had no canonical scenario that ran |
-| **Own tests** | an extension scenario failed, an extension step is undefined, or an extension file does not load |
+| **Own tests** | an extension scenario failed, an extension step is undefined, an extension feature file does not load, or none is found |
 
 The output says which result failed. Whether the run passes or fails, it also names the type of
 [backend control](#providers-with-no-backend) and lists the capabilities in three groups: claimed, not
@@ -112,7 +113,9 @@ claimed, and not expressible in the language.
   ([2.2.2.1](./sections/02-providers.md#conditional-requirement-2221)), tested only behind `@object`.
   The output marks such a capability when it is not claimed. The run does not fail for it.
 - **Own tests cannot change the canonical ones.** Canonical steps bind only to the suite's own
-  definitions, and a broken extension file does not stop the canonical scenarios.
+  definitions, and a broken extension feature file does not stop the canonical scenarios. A broken step
+  definition without any feature file is a configuration error: there is no result and the command
+  fails.
 
 > A TCK implementation **MUST** apply this rule, and **MUST NOT** offer a switch that lets a partial
 > or failing run pass.
@@ -150,7 +153,8 @@ namespace.
   claimed, naming the capability.
 - Mark an unclaimed capability that has a `MUST` behind it.
 - Refuse a claim that no canonical scenario can test.
-- Give two results, conformance and own tests, fail when either fails, and list the claims.
+- Give two results, conformance and, if the provider configures extension feature files, own tests.
+  Fail when either fails, and list the claims.
 - Offer no way to make a partial or failing run pass.
 - Treat a run-integrity check that fails or cannot be performed as no result: fail the command and
   write no report.
