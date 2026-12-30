@@ -154,6 +154,8 @@ namespace.
 - Offer no way to make a partial or failing run pass.
 - Treat a run-integrity check that fails or cannot be performed as no result: fail the command and
   write no report.
+- Write no [conformance report](#the-conformance-report) for a partial run, and remove one that an
+  earlier run left at the same place.
 
 **Capabilities** — [Capabilities](#capabilities)
 
@@ -624,6 +626,63 @@ provider on a 32-bit accessor cannot claim. Nothing above 2^53 − 1 is asked fo
 cannot represent it, and what a provider owes a value that does not fit the requested accessor is
 the open question in [open-feature/spec#430](https://github.com/open-feature/spec/issues/430).
 
+## The conformance report
+
+A run may emit a **conformance report**: a machine-readable document saying what was tested, what the
+provider claimed, whether conformance passed, and where the results are. Its shape is fixed by
+[`assets/provider-tck/report/conformance-report.schema.json`](./assets/provider-tck/report/conformance-report.schema.json),
+and it is deliberately a transcription of that schema in every language rather than whatever each
+language finds convenient, because the point of the format is that four implementations emit the
+same thing.
+
+Emitting one is optional. A developer running the suite locally wants a pass or a failure, not a
+document; CI publishing a claim wants the document. Nothing about a provider's conformance depends
+on whether a report was written.
+
+A run with a failed canonical scenario does get a report. A partial run does not, and neither does a
+run with [no result](#when-a-run-passes). The provider's own tests are not part of the report, so the
+command can fail because of them while the report says that conformance passed.
+
+> A TCK implementation **MUST NOT** write a report for a run in which a canonical scenario should have
+> run and did not, or in which a [run-integrity check](#run-integrity-checks) failed or could not be
+> performed. It **MUST** remove a report that an earlier run left at the same place.
+
+The report is an **envelope**. It identifies the run and points at the results; it does not repeat
+them. The results are Cucumber Messages written alongside it, because per-scenario outcomes, tags,
+Scenario Outline row identity and the executed feature source are all already specified there.
+Restating them in a second format would create two places for the same fact to disagree.
+
+Three fields add what the results do not say:
+
+- **`declaration.declared`** is every capability the configuration claims, as tags. Each was tested,
+  because a claim that nothing can test is refused before the run. A capability missing here was
+  either not claimed or [cannot be expressed in the language](#capabilities-a-language-cannot-express).
+  The skip reason in the results says which.
+- **`conformance`** is the [conformance result](#when-a-run-passes) of the run, `passed` or `failed`.
+  Only the canonical scenarios in the results file count for it.
+- **`knownDeviations`** are the [defects](#known-deviations) the provider author acknowledges. Each entry
+  names either the unclaimed capability or the failing basic scenario it explains. It tells a defect
+  from a choice, which a skip cannot, and it never changes the result. An outdated entry, whose basic
+  scenario passes, is left out. The field is omitted when empty, which is silence rather than a claim
+  of having no known gaps.
+
+`conformance` can be recomputed from the results and the declaration. Where the two disagree, the
+report is wrong and the results stand.
+
+### Provenance
+
+`provenance` is optional and records where a report came from: `runUrl`, `commit`, `timestamp` and an
+optional signed `attestation`.
+
+**A report is a claim, not an audit.** It is what the provider says about itself, and `provenance` lets
+a reader decide how much to trust it, for example by telling a CI run against a tagged commit from a
+run on a laptop.
+
+A TCK implementation need not write it, and none does so far. Where a suite runs in CI and the facts
+are known, writing it is encouraged. It should not be filled with facts that cannot be checked, such as
+a commit for a working tree with uncommitted changes. A missing field means "not stated", and a reader
+must treat that as unremarkable.
+
 ## Implementing the suite in a language
 
 A TCK implementation is the language-specific harness around these three artifacts. Each obligation
@@ -724,15 +783,15 @@ control path should **fail loudly** if a connection operation is reached anyway 
 capability was claimed that the harness cannot back up, which is a test-configuration bug rather
 than a provider defect.
 
-**Which of the two paths a run used is stated by the control, not inferred by the harness, and it is
-not optional.** It is the one fact that decides what everything else in a result is worth: the same
-scenarios passing over the normative control API and passing through in-process manipulation of a
-provider that has a real backend are not the same claim. Nothing outside the control can tell the
-two apart — a harness that infers it from the control's concrete type is right about its own two
-built-in controls and silently wrong about an adopter's custom one, which is the case where the
-answer actually matters. Nor is an absent value neutral: every run is one or the other, so an
-omitted value is not "no claim made", it is an unfalsifiable one. A control that cannot say which
-path it used is not finished.
+**Which path a run used is stated by the control, not inferred by the harness.** There are three:
+`http` for the control API, `in-process` for the allowance above, and `custom` for a control the TCK
+implementation does not ship. It is the one fact that decides what everything else in a result is
+worth: the same scenarios passing over the normative control API and passing through in-process
+manipulation of a provider that has a real backend are not the same claim. Nothing outside the control
+can tell them apart — a harness that infers it from the control's concrete type is right about its own
+built-in controls and silently wrong about an adopter's custom one, which is the case where the answer
+actually matters. A control that states nothing is `custom`, because the suite cannot vouch for the
+path it took.
 
 ### Running the suite in CI
 
