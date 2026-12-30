@@ -81,8 +81,7 @@ three parts:
    execution and are reported separately. If one carries a capability tag, it too runs only when that
    capability is claimed; the own tests list the scenarios skipped for this reason.
 
-A run gives two results, the second only if the provider configures extension feature files. The test
-command fails when either one fails:
+A run gives two results, and the test command fails when either one fails:
 
 | Result | Fails when |
 | --- | --- |
@@ -153,8 +152,7 @@ namespace.
   claimed, naming the capability.
 - Mark an unclaimed capability that has a `MUST` behind it.
 - Refuse a claim that no canonical scenario can test.
-- Give two results, conformance and, if the provider configures extension feature files, own tests.
-  Fail when either fails, and list the claims.
+- Give two results, conformance and own tests, fail when either fails, and list the claims.
 - Offer no way to make a partial or failing run pass.
 - Treat a run-integrity check that fails or cannot be performed as no result: fail the command and
   write no report.
